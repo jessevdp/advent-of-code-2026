@@ -17,9 +17,9 @@ impl WaypointColor {
         }
     }
 
-    fn index(self) -> u64 {
+    pub fn index(self) -> u64 {
         match self {
-            WaypointColor::R => 0,
+            WaypointColor::R => 6,
             WaypointColor::O => 1,
             WaypointColor::Y => 2,
             WaypointColor::G => 3,
