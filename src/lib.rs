@@ -1,6 +1,4 @@
-use std::fs;
+pub mod input;
 
-pub fn read_input(day: u8) -> String {
-    let path = format!("inputs/day{day:02}.txt");
-    fs::read_to_string(&path).unwrap_or_else(|e| panic!("failed to read {path}: {e}"))
-}
+pub use input::read_input;
+pub use grid::Grid;
