@@ -69,6 +69,10 @@ impl<T> Grid<T> {
             None
         }
     }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, Cell<T>> {
+        self.cells.iter()
+    }
 }
 
 impl<T> Index<Coordinate> for Grid<T> {
@@ -79,6 +83,15 @@ impl<T> Index<Coordinate> for Grid<T> {
             panic!("{coordinate:?} out of bounds for {:?}", self.size)
         };
         cell
+    }
+}
+
+impl<'a, T> IntoIterator for &'a Grid<T> {
+    type Item = &'a Cell<T>;
+    type IntoIter = std::slice::Iter<'a, Cell<T>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }
 
@@ -233,5 +246,59 @@ mod tests {
         );
 
         let _ = grid[Coordinate { x: 2, y: 0 }];
+    }
+
+    #[test]
+    fn iter_yields_all_cells_in_order() {
+        let grid = Grid::new(
+            Size {
+                width: 2,
+                height: 2,
+            },
+            vec![0, 1, 2, 3],
+        );
+
+        let cells: Vec<&Cell<i32>> = grid.iter().collect();
+
+        assert_eq!(
+            cells,
+            vec![
+                &Cell {
+                    coordinate: Coordinate { x: 0, y: 0 },
+                    value: 0,
+                },
+                &Cell {
+                    coordinate: Coordinate { x: 1, y: 0 },
+                    value: 1,
+                },
+                &Cell {
+                    coordinate: Coordinate { x: 0, y: 1 },
+                    value: 2,
+                },
+                &Cell {
+                    coordinate: Coordinate { x: 1, y: 1 },
+                    value: 3,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn for_loop_iterates_over_grid_references() {
+        let grid = Grid::new(
+            Size {
+                width: 2,
+                height: 2,
+            },
+            vec![0, 1, 2, 3],
+        );
+
+        let mut values = Vec::new();
+        for cell in &grid {
+            values.push(cell.value);
+        }
+
+        assert_eq!(values, vec![0, 1, 2, 3]);
+        assert_eq!(grid.width(), 2);
     }
 }
