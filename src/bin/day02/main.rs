@@ -2,11 +2,11 @@ mod waypoint_color;
 
 use std::cmp::Reverse;
 
-use advent_of_code_2026::read_input;
+use aoc::input;
 use waypoint_color::WaypointColor;
 
 fn main() {
-    let input = read_input(2);
+    let input = input::read(2);
 
     let part1result = part1(&input);
     println!("Part 1: {part1result}");

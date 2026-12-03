@@ -1,7 +1,7 @@
-use advent_of_code_2026::read_input;
+use aoc::input;
 
 fn main() {
-    let input = read_input(3);
+    let input = input::read(3);
 
     let part1result = part1(&input);
     println!("Part 1: {part1result}");

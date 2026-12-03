@@ -1,8 +1,8 @@
-use advent_of_code_2026::read_input;
+use aoc::input;
 use std::collections::HashMap;
 
 fn main() {
-    let input = read_input(1);
+    let input = input::read(1);
 
     let part1result = part1(&input);
     println!("Part 1: {part1result}");
