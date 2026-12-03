@@ -47,6 +47,26 @@ impl<T> Grid<T> {
         Self { size, cells }
     }
 
+    pub fn parse(input: &str, parse_cell: impl Fn(char) -> T) -> Self {
+        let lines: Vec<_> = input.lines().collect();
+        let height = lines.len();
+        let width = lines.first().map_or(0, |line| line.chars().count());
+
+        let mut values = Vec::new();
+
+        for (y, line) in lines.iter().enumerate() {
+            let line_width = line.chars().count();
+            assert_eq!(width, line_width, "row {y} has uneven width");
+
+            for char in line.chars() {
+                let value = parse_cell(char);
+                values.push(value);
+            }
+        }
+
+        Self::new(Size { height, width }, values)
+    }
+
     pub fn size(&self) -> Size {
         self.size
     }
@@ -300,5 +320,61 @@ mod tests {
 
         assert_eq!(values, vec![0, 1, 2, 3]);
         assert_eq!(grid.width(), 2);
+    }
+
+    #[test]
+    fn parse_builds_grid_from_multiline_string() {
+        let input = concat!("abc\n", "def",);
+        let grid = Grid::parse(input, |c| c);
+
+        assert_eq!(
+            grid.size(),
+            Size {
+                width: 3,
+                height: 2,
+            }
+        );
+        assert_eq!(grid[Coordinate { x: 0, y: 0 }].value, 'a');
+        assert_eq!(grid[Coordinate { x: 1, y: 0 }].value, 'b');
+        assert_eq!(grid[Coordinate { x: 2, y: 0 }].value, 'c');
+        assert_eq!(grid[Coordinate { x: 0, y: 1 }].value, 'd');
+        assert_eq!(grid[Coordinate { x: 1, y: 1 }].value, 'e');
+        assert_eq!(grid[Coordinate { x: 2, y: 1 }].value, 'f');
+    }
+
+    #[test]
+    fn parse_handles_trailing_newline() {
+        let input = concat!("ab\n", "cd\n",);
+        let grid = Grid::parse(input, |c| c);
+
+        assert_eq!(
+            grid.size(),
+            Size {
+                width: 2,
+                height: 2,
+            }
+        );
+        assert_eq!(grid[Coordinate { x: 0, y: 0 }].value, 'a');
+        assert_eq!(grid[Coordinate { x: 1, y: 1 }].value, 'd');
+    }
+
+    #[test]
+    fn parse_empty_string_returns_empty_grid() {
+        let grid = Grid::parse("", |c| c);
+
+        assert_eq!(
+            grid.size(),
+            Size {
+                width: 0,
+                height: 0,
+            }
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "row 1 has uneven width")]
+    fn parse_with_uneven_rows_panics() {
+        let input = concat!("ab\n", "cde\n", "f",);
+        Grid::parse(input, |c| c);
     }
 }
