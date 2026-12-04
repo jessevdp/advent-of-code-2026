@@ -1,3 +1,5 @@
+use aoc::geometry::Vector;
+use aoc::grid::Grid;
 use aoc::input;
 
 fn main() {
@@ -7,8 +9,46 @@ fn main() {
     println!("Part 1: {part1result}");
 }
 
-fn part1(_input: &str) -> usize {
-    0
+fn part1(input: &str) -> usize {
+    let grid = parse_grid(input);
+
+    let mut squares = 0;
+    for cell in grid.iter().filter(|c| c.value == Tile::Tree) {
+        for size in 1.. {
+            let Some(bottom_right) = grid.get(cell.point + (Vector::DOWN + Vector::RIGHT) * size)
+            else {
+                break;
+            };
+
+            let corners = [
+                &grid[cell.point + Vector::RIGHT * size],
+                &grid[cell.point + Vector::DOWN * size],
+                bottom_right,
+            ];
+
+            if corners.iter().all(|c| c.value == Tile::Tree) {
+                squares += 1;
+            }
+        }
+    }
+
+    squares
+}
+
+fn parse_grid(input: &str) -> Grid<Tile> {
+    Grid::parse(input, |c| match c {
+        '#' => Tile::Tree,
+        '.' => Tile::Ground,
+        _ => {
+            panic!("unknown map tile {c:?}")
+        }
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tile {
+    Ground,
+    Tree,
 }
 
 #[cfg(test)]
