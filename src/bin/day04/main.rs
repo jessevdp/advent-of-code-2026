@@ -4,12 +4,80 @@ fn main() {
     runner::run(4, part1, part2);
 }
 
-fn part1(_input: &str) -> usize {
-    todo!()
+fn part1(input: &str) -> usize {
+    input
+        .lines()
+        .map(Barcode::parse)
+        .map(|b| b.min_reprinting_cost())
+        .sum()
 }
 
 fn part2(_input: &str) -> usize {
     todo!()
+}
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+struct Barcode {
+    pub parts: Vec<Color>,
+}
+
+impl Barcode {
+    fn parse(line: &str) -> Self {
+        let parts = line.trim().chars().map(Color::parse).collect();
+
+        Self { parts }
+    }
+
+    fn len(&self) -> usize {
+        self.parts.len()
+    }
+
+    fn min_reprinting_cost(&self) -> usize {
+        'k: for k in 1..=self.len() {
+            'slot: for slot in 0..k {
+                let parts = self.parts[slot..].iter().step_by(k);
+                let mut known = parts.filter(|p| !matches!(p, Color::Any));
+
+                let Some(first) = known.next() else {
+                    continue 'slot;
+                };
+
+                if known.any(|p| p != first) {
+                    continue 'k;
+                };
+            }
+
+            return k;
+        }
+
+        self.len()
+    }
+}
+
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+enum Color {
+    R,
+    O,
+    Y,
+    G,
+    B,
+    V,
+    Any,
+}
+
+impl Color {
+    fn parse(char: char) -> Self {
+        match char {
+            'r' => Self::R,
+            'o' => Self::O,
+            'y' => Self::Y,
+            'g' => Self::G,
+            'b' => Self::B,
+            'v' => Self::V,
+            '?' => Self::Any,
+            _ => panic!("unexpected barcode color: {char:?}"),
+        }
+    }
 }
 
 #[cfg(test)]
