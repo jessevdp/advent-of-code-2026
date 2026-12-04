@@ -1,15 +1,11 @@
 use std::ops::Index;
 
+use crate::geometry::Point;
+
 #[derive(Debug)]
 pub struct Grid<T> {
     cells: Vec<Cell<T>>,
     size: Size,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Coordinate {
-    pub x: isize,
-    pub y: isize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +16,7 @@ pub struct Size {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell<T> {
-    pub coordinate: Coordinate,
+    pub point: Point,
     pub value: T,
 }
 
@@ -36,7 +32,7 @@ impl<T> Grid<T> {
             .into_iter()
             .enumerate()
             .map(|(index, value)| Cell {
-                coordinate: Coordinate {
+                point: Point {
                     x: (index % size.width) as isize,
                     y: (index / size.width) as isize,
                 },
@@ -79,9 +75,9 @@ impl<T> Grid<T> {
         self.size.height
     }
 
-    pub fn get(&self, coordinate: Coordinate) -> Option<&Cell<T>> {
-        let x = usize::try_from(coordinate.x).ok()?;
-        let y = usize::try_from(coordinate.y).ok()?;
+    pub fn get(&self, point: Point) -> Option<&Cell<T>> {
+        let x = usize::try_from(point.x).ok()?;
+        let y = usize::try_from(point.y).ok()?;
 
         if x < self.width() && y < self.height() {
             Some(&self.cells[(self.width() * y) + x])
@@ -95,12 +91,12 @@ impl<T> Grid<T> {
     }
 }
 
-impl<T> Index<Coordinate> for Grid<T> {
+impl<T> Index<Point> for Grid<T> {
     type Output = Cell<T>;
 
-    fn index(&self, coordinate: Coordinate) -> &Self::Output {
-        let Some(cell) = self.get(coordinate) else {
-            panic!("{coordinate:?} out of bounds for {:?}", self.size)
+    fn index(&self, point: Point) -> &Self::Output {
+        let Some(cell) = self.get(point) else {
+            panic!("{point:?} out of bounds for {:?}", self.size)
         };
         cell
     }
@@ -157,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn get_returns_cell_at_coordinate() {
+    fn get_returns_cell_at_point() {
         let grid = Grid::new(
             Size {
                 width: 3,
@@ -167,30 +163,30 @@ mod tests {
         );
 
         assert_eq!(
-            grid.get(Coordinate { x: 0, y: 0 }),
+            grid.get(Point { x: 0, y: 0 }),
             Some(&Cell {
-                coordinate: Coordinate { x: 0, y: 0 },
+                point: Point { x: 0, y: 0 },
                 value: 0,
             })
         );
         assert_eq!(
-            grid.get(Coordinate { x: 2, y: 0 }),
+            grid.get(Point { x: 2, y: 0 }),
             Some(&Cell {
-                coordinate: Coordinate { x: 2, y: 0 },
+                point: Point { x: 2, y: 0 },
                 value: 2,
             })
         );
         assert_eq!(
-            grid.get(Coordinate { x: 0, y: 1 }),
+            grid.get(Point { x: 0, y: 1 }),
             Some(&Cell {
-                coordinate: Coordinate { x: 0, y: 1 },
+                point: Point { x: 0, y: 1 },
                 value: 3,
             })
         );
         assert_eq!(
-            grid.get(Coordinate { x: 2, y: 1 }),
+            grid.get(Point { x: 2, y: 1 }),
             Some(&Cell {
-                coordinate: Coordinate { x: 2, y: 1 },
+                point: Point { x: 2, y: 1 },
                 value: 5,
             })
         );
@@ -206,14 +202,14 @@ mod tests {
             vec![0; 4],
         );
 
-        assert_eq!(grid.get(Coordinate { x: 2, y: 0 }), None);
-        assert_eq!(grid.get(Coordinate { x: 0, y: 2 }), None);
-        assert_eq!(grid.get(Coordinate { x: -1, y: 0 }), None);
-        assert_eq!(grid.get(Coordinate { x: 0, y: -1 }), None);
+        assert_eq!(grid.get(Point { x: 2, y: 0 }), None);
+        assert_eq!(grid.get(Point { x: 0, y: 2 }), None);
+        assert_eq!(grid.get(Point { x: -1, y: 0 }), None);
+        assert_eq!(grid.get(Point { x: 0, y: -1 }), None);
     }
 
     #[test]
-    fn index_returns_cell_at_coordinate() {
+    fn index_returns_cell_at_point() {
         let grid = Grid::new(
             Size {
                 width: 2,
@@ -223,30 +219,30 @@ mod tests {
         );
 
         assert_eq!(
-            grid[Coordinate { x: 0, y: 0 }],
+            grid[Point { x: 0, y: 0 }],
             Cell {
-                coordinate: Coordinate { x: 0, y: 0 },
+                point: Point { x: 0, y: 0 },
                 value: 0,
             }
         );
         assert_eq!(
-            grid[Coordinate { x: 1, y: 0 }],
+            grid[Point { x: 1, y: 0 }],
             Cell {
-                coordinate: Coordinate { x: 1, y: 0 },
+                point: Point { x: 1, y: 0 },
                 value: 1,
             }
         );
         assert_eq!(
-            grid[Coordinate { x: 0, y: 1 }],
+            grid[Point { x: 0, y: 1 }],
             Cell {
-                coordinate: Coordinate { x: 0, y: 1 },
+                point: Point { x: 0, y: 1 },
                 value: 2,
             }
         );
         assert_eq!(
-            grid[Coordinate { x: 1, y: 1 }],
+            grid[Point { x: 1, y: 1 }],
             Cell {
-                coordinate: Coordinate { x: 1, y: 1 },
+                point: Point { x: 1, y: 1 },
                 value: 3,
             }
         );
@@ -254,7 +250,7 @@ mod tests {
 
     #[test]
     #[should_panic(
-        expected = "Coordinate { x: 2, y: 0 } out of bounds for Size { width: 2, height: 3 }"
+        expected = "Point { x: 2, y: 0 } out of bounds for Size { width: 2, height: 3 }"
     )]
     fn index_out_of_bounds_panics() {
         let grid = Grid::new(
@@ -265,7 +261,7 @@ mod tests {
             vec![0; 6],
         );
 
-        let _ = grid[Coordinate { x: 2, y: 0 }];
+        let _ = grid[Point { x: 2, y: 0 }];
     }
 
     #[test]
@@ -284,19 +280,19 @@ mod tests {
             cells,
             vec![
                 &Cell {
-                    coordinate: Coordinate { x: 0, y: 0 },
+                    point: Point { x: 0, y: 0 },
                     value: 0,
                 },
                 &Cell {
-                    coordinate: Coordinate { x: 1, y: 0 },
+                    point: Point { x: 1, y: 0 },
                     value: 1,
                 },
                 &Cell {
-                    coordinate: Coordinate { x: 0, y: 1 },
+                    point: Point { x: 0, y: 1 },
                     value: 2,
                 },
                 &Cell {
-                    coordinate: Coordinate { x: 1, y: 1 },
+                    point: Point { x: 1, y: 1 },
                     value: 3,
                 },
             ]
@@ -334,12 +330,12 @@ mod tests {
                 height: 2,
             }
         );
-        assert_eq!(grid[Coordinate { x: 0, y: 0 }].value, 'a');
-        assert_eq!(grid[Coordinate { x: 1, y: 0 }].value, 'b');
-        assert_eq!(grid[Coordinate { x: 2, y: 0 }].value, 'c');
-        assert_eq!(grid[Coordinate { x: 0, y: 1 }].value, 'd');
-        assert_eq!(grid[Coordinate { x: 1, y: 1 }].value, 'e');
-        assert_eq!(grid[Coordinate { x: 2, y: 1 }].value, 'f');
+        assert_eq!(grid[Point { x: 0, y: 0 }].value, 'a');
+        assert_eq!(grid[Point { x: 1, y: 0 }].value, 'b');
+        assert_eq!(grid[Point { x: 2, y: 0 }].value, 'c');
+        assert_eq!(grid[Point { x: 0, y: 1 }].value, 'd');
+        assert_eq!(grid[Point { x: 1, y: 1 }].value, 'e');
+        assert_eq!(grid[Point { x: 2, y: 1 }].value, 'f');
     }
 
     #[test]
@@ -354,8 +350,8 @@ mod tests {
                 height: 2,
             }
         );
-        assert_eq!(grid[Coordinate { x: 0, y: 0 }].value, 'a');
-        assert_eq!(grid[Coordinate { x: 1, y: 1 }].value, 'd');
+        assert_eq!(grid[Point { x: 0, y: 0 }].value, 'a');
+        assert_eq!(grid[Point { x: 1, y: 1 }].value, 'd');
     }
 
     #[test]
