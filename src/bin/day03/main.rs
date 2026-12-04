@@ -1,15 +1,9 @@
 use aoc::geometry::Vector;
 use aoc::grid::Grid;
-use aoc::input;
+use aoc::runner;
 
 fn main() {
-    let input = input::read(3);
-
-    let part1result = part1(&input);
-    println!("Part 1: {part1result}");
-
-    let part2result = part2(&input);
-    println!("Part 2: {part2result}");
+    runner::run(3, part1, part2);
 }
 
 fn part1(input: &str) -> usize {

@@ -1,14 +1,8 @@
-use aoc::input;
+use aoc::runner;
 use std::collections::HashMap;
 
 fn main() {
-    let input = input::read(1);
-
-    let part1result = part1(&input);
-    println!("Part 1: {part1result}");
-
-    let part2result = part2(&input);
-    println!("Part 2: {part2result}");
+    runner::run(1, part1, part2);
 }
 
 fn part1(input: &str) -> u64 {
