@@ -17,6 +17,20 @@ impl Vector {
     pub const DOWN: Self = Self { dx: 0, dy: 1 };
     pub const LEFT: Self = Self { dx: -1, dy: 0 };
     pub const RIGHT: Self = Self { dx: 1, dy: 0 };
+
+    pub fn rotate_90_cw(self) -> Self {
+        Self {
+            dx: -self.dy,
+            dy: self.dx,
+        }
+    }
+
+    pub fn rotate_90_ccw(self) -> Self {
+        Self {
+            dx: self.dy,
+            dy: -self.dx,
+        }
+    }
 }
 
 impl Add<Vector> for Point {
@@ -74,7 +88,10 @@ mod tests {
 
     #[test]
     fn vector_plus_vector_adds_components() {
-        assert_eq!(Vector { dx: 1, dy: 2 } + Vector { dx: 3, dy: 4 }, Vector { dx: 4, dy: 6 });
+        assert_eq!(
+            Vector { dx: 1, dy: 2 } + Vector { dx: 3, dy: 4 },
+            Vector { dx: 4, dy: 6 }
+        );
     }
 
     #[test]
@@ -82,5 +99,51 @@ mod tests {
         let vector = Vector { dx: 1, dy: -2 };
 
         assert_eq!(vector * 3, Vector { dx: 3, dy: -6 });
+    }
+
+    #[test]
+    fn rotate_90_cw_turns_clockwise_in_screen_coordinates() {
+        assert_eq!(Vector::UP.rotate_90_cw(), Vector::RIGHT);
+        assert_eq!(Vector::RIGHT.rotate_90_cw(), Vector::DOWN);
+        assert_eq!(Vector::DOWN.rotate_90_cw(), Vector::LEFT);
+        assert_eq!(Vector::LEFT.rotate_90_cw(), Vector::UP);
+
+        let v = Vector { dx: 3, dy: 1 };
+        assert_eq!(v.rotate_90_cw(), Vector { dx: -1, dy: 3 });
+        assert_eq!(v.rotate_90_cw().rotate_90_cw(), Vector { dx: -3, dy: -1 });
+        assert_eq!(
+            v.rotate_90_cw().rotate_90_cw().rotate_90_cw(),
+            Vector { dx: 1, dy: -3 }
+        );
+        assert_eq!(
+            v.rotate_90_cw()
+                .rotate_90_cw()
+                .rotate_90_cw()
+                .rotate_90_cw(),
+            v
+        );
+    }
+
+    #[test]
+    fn rotate_90_ccw_turns_counter_clockwise_in_screen_coordinates() {
+        assert_eq!(Vector::UP.rotate_90_ccw(), Vector::LEFT);
+        assert_eq!(Vector::LEFT.rotate_90_ccw(), Vector::DOWN);
+        assert_eq!(Vector::DOWN.rotate_90_ccw(), Vector::RIGHT);
+        assert_eq!(Vector::RIGHT.rotate_90_ccw(), Vector::UP);
+
+        let v = Vector { dx: 3, dy: 1 };
+        assert_eq!(v.rotate_90_ccw(), Vector { dx: 1, dy: -3 });
+        assert_eq!(v.rotate_90_ccw().rotate_90_ccw(), Vector { dx: -3, dy: -1 });
+        assert_eq!(
+            v.rotate_90_ccw().rotate_90_ccw().rotate_90_ccw(),
+            Vector { dx: -1, dy: 3 }
+        );
+        assert_eq!(
+            v.rotate_90_ccw()
+                .rotate_90_ccw()
+                .rotate_90_ccw()
+                .rotate_90_ccw(),
+            v
+        );
     }
 }
