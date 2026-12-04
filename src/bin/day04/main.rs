@@ -12,8 +12,11 @@ fn part1(input: &str) -> usize {
         .sum()
 }
 
-fn part2(_input: &str) -> usize {
-    todo!()
+fn part2(input: &str) -> usize {
+    let joined_input = input.replace("\n", "");
+    let barcode = Barcode::parse(&joined_input);
+
+    barcode.min_reprinting_cost()
 }
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
