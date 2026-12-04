@@ -32,8 +32,34 @@ fn part1(input: &str) -> usize {
     squares
 }
 
-fn part2(_input: &str) -> usize {
-    todo!()
+fn part2(input: &str) -> usize {
+    let grid = parse_grid(input);
+
+    let mut squares = 0;
+    for a in grid.iter().filter(|c| c.value == Tile::Tree) {
+        'dx: for dx in 1.. {
+            'dy: for dy in 0.. {
+                let side = Vector { dx, dy };
+
+                let b = a.point + side;
+                let c = b + side.rotate_90_cw();
+                let d = c + side.rotate_90_cw().rotate_90_cw();
+
+                let [Some(b), Some(c), Some(d)] = [grid.get(b), grid.get(c), grid.get(d)] else {
+                    if dy == 0 {
+                        break 'dx;
+                    }
+                    break 'dy;
+                };
+
+                if [b, c, d].iter().all(|cell| cell.value == Tile::Tree) {
+                    squares += 1;
+                }
+            }
+        }
+    }
+
+    squares
 }
 
 fn parse_grid(input: &str) -> Grid<Tile> {
