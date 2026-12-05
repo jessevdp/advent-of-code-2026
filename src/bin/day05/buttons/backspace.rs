@@ -4,8 +4,10 @@ use crate::screen::Screen;
 pub struct BackspaceButton;
 
 impl Button for BackspaceButton {
-    fn push(&self, _screen: Screen) -> Screen {
-        todo!()
+    fn push(&self, screen: Screen) -> Screen {
+        let mut digits = screen.digits();
+        digits.pop();
+        Screen::from_digits(&digits)
     }
 }
 
