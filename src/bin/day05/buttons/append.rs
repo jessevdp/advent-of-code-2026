@@ -6,8 +6,9 @@ pub struct AppendButton {
 }
 
 impl Button for AppendButton {
-    fn push(&self, _screen: Screen) -> Screen {
-        todo!()
+    fn push(&self, screen: Screen) -> Screen {
+        let digits = screen.digits() + &self.value.to_string();
+        Screen::from_digits(&digits)
     }
 }
 
