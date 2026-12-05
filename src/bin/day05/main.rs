@@ -1,3 +1,6 @@
+mod buttons;
+mod screen;
+
 use aoc::runner;
 
 fn main() {
