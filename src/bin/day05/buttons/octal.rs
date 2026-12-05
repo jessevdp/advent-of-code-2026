@@ -4,8 +4,9 @@ use crate::screen::Screen;
 pub struct OctalButton;
 
 impl Button for OctalButton {
-    fn push(&self, _screen: Screen) -> Screen {
-        todo!()
+    fn push(&self, screen: Screen) -> Screen {
+        let value = &screen.value();
+        Screen::from_digits(&format!("{value:o}"))
     }
 }
 
