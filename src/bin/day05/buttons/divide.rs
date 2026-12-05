@@ -6,8 +6,8 @@ pub struct DivideButton {
 }
 
 impl Button for DivideButton {
-    fn push(&self, _screen: Screen) -> Screen {
-        todo!()
+    fn push(&self, screen: Screen) -> Screen {
+        Screen(screen.value() / self.divisor)
     }
 }
 
