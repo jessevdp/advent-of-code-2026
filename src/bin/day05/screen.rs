@@ -3,15 +3,19 @@ pub struct Screen(pub u64);
 
 impl Screen {
     pub fn value(&self) -> u64 {
-        todo!()
+        self.0
     }
 
     pub fn digits(&self) -> String {
-        todo!()
+        self.value().to_string()
     }
 
-    pub fn from_digits(_digits: &str) -> Self {
-        todo!()
+    pub fn from_digits(digits: &str) -> Self {
+        if digits.is_empty() {
+            Self(0)
+        } else {
+            Self(digits.parse().unwrap())
+        }
     }
 }
 
