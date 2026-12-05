@@ -7,8 +7,14 @@ pub struct ReplaceButton {
 }
 
 impl Button for ReplaceButton {
-    fn push(&self, _screen: Screen) -> Screen {
-        todo!()
+    fn push(&self, screen: Screen) -> Screen {
+        Screen::from_digits(&self.replace(&screen.digits()))
+    }
+}
+
+impl ReplaceButton {
+    fn replace(&self, digits: &str) -> String {
+        digits.replace(&self.from.to_string(), &self.to.to_string())
     }
 }
 
