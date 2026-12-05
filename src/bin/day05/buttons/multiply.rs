@@ -6,8 +6,8 @@ pub struct MultiplyButton {
 }
 
 impl Button for MultiplyButton {
-    fn push(&self, _screen: Screen) -> Screen {
-        todo!()
+    fn push(&self, screen: Screen) -> Screen {
+        Screen(screen.value() * self.factor)
     }
 }
 
