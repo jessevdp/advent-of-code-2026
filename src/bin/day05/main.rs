@@ -36,8 +36,23 @@ fn part1(input: &str) -> u64 {
     screens.iter().map(|s| s.value()).sum()
 }
 
-fn part2(_input: &str) -> u64 {
-    todo!()
+fn part2(input: &str) -> u64 {
+    let buttons = parse(input);
+
+    let mut visited = HashSet::new();
+    let mut queue = vec![Screen(0)];
+
+    while let Some(screen) = queue.pop() {
+        for button in &buttons {
+            let result = button.push(screen);
+            if result.value() > 9999 { continue }
+            if visited.insert(result) {
+                queue.push(result);
+            }
+        }
+    }
+
+    visited.iter().map(|s| s.value()).sum()
 }
 
 fn parse(input: &str) -> Vec<Box<dyn Button>> {
