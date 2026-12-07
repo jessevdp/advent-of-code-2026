@@ -1,4 +1,4 @@
-use std::ops::{Add, Mul};
+use std::ops::{Add, Mul, Sub};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Point {
@@ -44,6 +44,17 @@ impl Add<Vector> for Point {
     }
 }
 
+impl Sub<Vector> for Point {
+    type Output = Self;
+
+    fn sub(self, rhs: Vector) -> Self::Output {
+        Point {
+            x: self.x - rhs.dx,
+            y: self.y - rhs.dy,
+        }
+    }
+}
+
 impl Add<Vector> for Vector {
     type Output = Self;
 
@@ -84,6 +95,14 @@ mod tests {
         let vector = Vector { dx: 1, dy: -2 };
 
         assert_eq!(point + vector, Point { x: 3, y: 1 });
+    }
+
+    #[test]
+    fn point_minus_vector_translates_point() {
+        let point = Point { x: 3, y: 1 };
+        let vector = Vector { dx: 1, dy: -2 };
+
+        assert_eq!(point - vector, Point { x: 2, y: 3 });
     }
 
     #[test]
