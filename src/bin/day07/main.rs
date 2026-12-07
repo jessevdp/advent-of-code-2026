@@ -40,13 +40,13 @@ fn parse(input: &str) -> Rc<Map> {
     Map::build(|map| {
         input
             .lines()
-            .map(|line| -> Box<dyn Rule> {
+            .map(|line| -> Rc<dyn Rule> {
                 if let Some(caps) = known_re.captures(line) {
                     let target_name = caps["name"].to_string();
                     let x: isize = caps["x"].parse().unwrap();
                     let y: isize = caps["y"].parse().unwrap();
 
-                    Box::new(KnownRule {
+                    Rc::new(KnownRule {
                         target_name,
                         point: Point { x, y },
                     })
@@ -56,7 +56,7 @@ fn parse(input: &str) -> Rc<Map> {
                     let dx = caps["dx"].parse().unwrap();
                     let dy = caps["dy"].parse().unwrap();
 
-                    Box::new(RelativeRule {
+                    Rc::new(RelativeRule {
                         target_name,
                         reference_name,
                         offset: Vector { dx, dy },
@@ -67,7 +67,7 @@ fn parse(input: &str) -> Rc<Map> {
                     let a_name = caps["a"].to_string();
                     let b_name = caps["b"].to_string();
 
-                    Box::new(BetweenRule {
+                    Rc::new(BetweenRule {
                         target_name,
                         a_name,
                         b_name,

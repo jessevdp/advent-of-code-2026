@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
 use aoc::geometry::Point;
@@ -6,18 +6,20 @@ use aoc::geometry::Point;
 use crate::rules::Rule;
 
 pub struct Map {
-    rules: HashMap<String, Vec<Box<dyn Rule>>>,
+    rules: HashMap<String, Vec<Rc<dyn Rule>>>,
 }
 
 impl Map {
-    pub fn build(f: impl FnOnce(&Weak<Map>) -> Vec<Box<dyn Rule>>) -> Rc<Self> {
+    pub fn build(f: impl FnOnce(&Weak<Map>) -> Vec<Rc<dyn Rule>>) -> Rc<Self> {
         Rc::new_cyclic(|weak| {
-            let mut rules: HashMap<String, Vec<Box<dyn Rule>>> = HashMap::new();
+            let mut rules: HashMap<String, Vec<Rc<dyn Rule>>> = HashMap::new();
             for rule in f(weak) {
-                rules
-                    .entry(rule.target_name().to_string())
-                    .or_default()
-                    .push(rule);
+                for name in rule.location_names() {
+                    rules
+                        .entry(name.to_string())
+                        .or_default()
+                        .push(Rc::clone(&rule));
+                }
             }
 
             Self { rules }
@@ -25,8 +27,22 @@ impl Map {
     }
 
     pub fn point(&self, name: &str) -> Option<Point> {
+        self.resolve_point(name, &HashSet::new())
+    }
+
+    pub fn resolve_point(&self, name: &str, visited: &HashSet<String>) -> Option<Point> {
+        if visited.contains(name) {
+            return None;
+        }
+
+        let mut next_visited = visited.clone();
+        next_visited.insert(name.to_string());
+
         let rules = self.rules.get(name)?;
-        let resolved: Vec<Point> = rules.iter().filter_map(|rule| rule.resolve()).collect();
+        let resolved: Vec<Point> = rules
+            .iter()
+            .filter_map(|rule| rule.resolve(name, &next_visited))
+            .collect();
 
         match resolved.as_slice() {
             [] => None,
@@ -52,7 +68,7 @@ mod tests {
     #[test]
     fn point_resolves_location_by_name() {
         let map = Map::build(|_| {
-            vec![Box::new(KnownRule {
+            vec![Rc::new(KnownRule {
                 target_name: "X".to_string(),
                 point: Point { x: 123, y: 456 },
             })]
@@ -72,13 +88,13 @@ mod tests {
     fn point_returns_none_when_no_rules_resolve() {
         let map = Map::build(|map| {
             vec![
-                Box::new(RelativeRule {
+                Rc::new(RelativeRule {
                     target_name: "Y".to_string(),
                     reference_name: "MISSING_A".to_string(),
                     offset: Vector { dx: 1, dy: 2 },
                     map: map.clone(),
                 }),
-                Box::new(RelativeRule {
+                Rc::new(RelativeRule {
                     target_name: "Y".to_string(),
                     reference_name: "MISSING_B".to_string(),
                     offset: Vector { dx: 3, dy: 4 },
@@ -94,17 +110,17 @@ mod tests {
     fn point_resolves_when_one_of_multiple_rules_succeeds() {
         let map = Map::build(|map| {
             vec![
-                Box::new(KnownRule {
+                Rc::new(KnownRule {
                     target_name: "X".to_string(),
                     point: Point { x: 123, y: 456 },
                 }),
-                Box::new(RelativeRule {
+                Rc::new(RelativeRule {
                     target_name: "Y".to_string(),
                     reference_name: "MISSING".to_string(),
                     offset: Vector { dx: 0, dy: 0 },
                     map: map.clone(),
                 }),
-                Box::new(RelativeRule {
+                Rc::new(RelativeRule {
                     target_name: "Y".to_string(),
                     reference_name: "X".to_string(),
                     offset: Vector { dx: -2, dy: 8 },
@@ -121,11 +137,11 @@ mod tests {
     fn point_panics_when_multiple_rules_resolve() {
         let map = Map::build(|_| {
             vec![
-                Box::new(KnownRule {
+                Rc::new(KnownRule {
                     target_name: "X".to_string(),
                     point: Point { x: 1, y: 2 },
                 }),
-                Box::new(KnownRule {
+                Rc::new(KnownRule {
                     target_name: "X".to_string(),
                     point: Point { x: 3, y: 4 },
                 }),
@@ -136,26 +152,46 @@ mod tests {
     }
 
     #[test]
-    fn names_returns_unique_location_names() {
-        let map = Map::build(|_| {
+    fn point_returns_none_on_cycle() {
+        let map = Map::build(|map| {
             vec![
-                Box::new(KnownRule {
+                Rc::new(RelativeRule {
+                    target_name: "A".to_string(),
+                    reference_name: "B".to_string(),
+                    offset: Vector { dx: 1, dy: 0 },
+                    map: map.clone(),
+                }),
+                Rc::new(RelativeRule {
+                    target_name: "B".to_string(),
+                    reference_name: "A".to_string(),
+                    offset: Vector { dx: -1, dy: 0 },
+                    map: map.clone(),
+                }),
+            ]
+        });
+
+        assert_eq!(map.point("A"), None);
+    }
+
+    #[test]
+    fn names_includes_all_referenced_location_names() {
+        let map = Map::build(|map| {
+            vec![
+                Rc::new(KnownRule {
                     target_name: "A".to_string(),
                     point: Point { x: 1, y: 2 },
                 }),
-                Box::new(KnownRule {
-                    target_name: "A".to_string(),
-                    point: Point { x: 3, y: 4 },
-                }),
-                Box::new(KnownRule {
+                Rc::new(RelativeRule {
                     target_name: "B".to_string(),
-                    point: Point { x: 5, y: 6 },
+                    reference_name: "C".to_string(),
+                    offset: Vector { dx: 1, dy: 1 },
+                    map: map.clone(),
                 }),
             ]
         });
 
         let mut names: Vec<&str> = map.names().collect();
         names.sort();
-        assert_eq!(names, vec!["A", "B"]);
+        assert_eq!(names, vec!["A", "B", "C"]);
     }
 }

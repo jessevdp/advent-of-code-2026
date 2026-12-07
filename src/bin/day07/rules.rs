@@ -2,9 +2,11 @@ pub mod between;
 pub mod known;
 pub mod relative;
 
+use std::collections::HashSet;
+
 use aoc::geometry::Point;
 
 pub trait Rule {
-    fn target_name(&self) -> &str;
-    fn resolve(&self) -> Option<Point>;
+    fn location_names(&self) -> Vec<&str>;
+    fn resolve(&self, name: &str, visited: &HashSet<String>) -> Option<Point>;
 }
