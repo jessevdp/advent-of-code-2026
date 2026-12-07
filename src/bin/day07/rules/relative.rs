@@ -2,43 +2,43 @@ use std::rc::Weak;
 
 use aoc::geometry::{Point, Vector};
 
-use crate::locations::Location;
 use crate::map::Map;
+use crate::rules::Rule;
 
-pub struct RelativeLocation {
-    pub name: String,
-    pub reference_location_name: String,
+pub struct RelativeRule {
+    pub target_name: String,
+    pub reference_name: String,
     pub offset: Vector,
     pub map: Weak<Map>,
 }
 
-impl Location for RelativeLocation {
-    fn name(&self) -> &str {
-        &self.name
+impl Rule for RelativeRule {
+    fn target_name(&self) -> &str {
+        &self.target_name
     }
 
-    fn point(&self) -> Option<Point> {
+    fn resolve(&self) -> Option<Point> {
         let map = self.map.upgrade()?;
-        Some(map.point(&self.reference_location_name)? + self.offset)
+        Some(map.point(&self.reference_name)? + self.offset)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::locations::known::KnownLocation;
+    use crate::rules::known::KnownRule;
 
     #[test]
     fn offsets_from_reference_location() {
         let map = Map::build(|map| {
             vec![
-                Box::new(KnownLocation {
-                    name: "X".to_string(),
+                Box::new(KnownRule {
+                    target_name: "X".to_string(),
                     point: Point { x: 123, y: 456 },
                 }),
-                Box::new(RelativeLocation {
-                    name: "Y".to_string(),
-                    reference_location_name: "X".to_string(),
+                Box::new(RelativeRule {
+                    target_name: "Y".to_string(),
+                    reference_name: "X".to_string(),
                     offset: Vector { dx: -2, dy: 8 },
                     map: map.clone(),
                 }),
@@ -51,9 +51,9 @@ mod tests {
     #[test]
     fn returns_none_when_reference_is_missing() {
         let map = Map::build(|map| {
-            vec![Box::new(RelativeLocation {
-                name: "Y".to_string(),
-                reference_location_name: "MISSING".to_string(),
+            vec![Box::new(RelativeRule {
+                target_name: "Y".to_string(),
+                reference_name: "MISSING".to_string(),
                 offset: Vector { dx: -2, dy: 8 },
                 map: map.clone(),
             })]
