@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::rc::Weak;
 
 use aoc::geometry::{Point, Vector};
@@ -13,18 +14,25 @@ pub struct RelativeRule {
 }
 
 impl Rule for RelativeRule {
-    fn target_name(&self) -> &str {
-        &self.target_name
+    fn location_names(&self) -> Vec<&str> {
+        vec![&self.target_name, &self.reference_name]
     }
 
-    fn resolve(&self) -> Option<Point> {
+    fn resolve(&self, name: &str, visited: &HashSet<String>) -> Option<Point> {
         let map = self.map.upgrade()?;
-        Some(map.point(&self.reference_name)? + self.offset)
+
+        if name == self.target_name {
+            Some(map.resolve_point(&self.reference_name, visited)? + self.offset)
+        } else {
+            None
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::rc::Rc;
+
     use super::*;
     use crate::rules::known::KnownRule;
 
@@ -32,11 +40,11 @@ mod tests {
     fn offsets_from_reference_location() {
         let map = Map::build(|map| {
             vec![
-                Box::new(KnownRule {
+                Rc::new(KnownRule {
                     target_name: "X".to_string(),
                     point: Point { x: 123, y: 456 },
                 }),
-                Box::new(RelativeRule {
+                Rc::new(RelativeRule {
                     target_name: "Y".to_string(),
                     reference_name: "X".to_string(),
                     offset: Vector { dx: -2, dy: 8 },
@@ -49,9 +57,29 @@ mod tests {
     }
 
     #[test]
+    fn resolves_reference_from_target() {
+        let map = Map::build(|map| {
+            vec![
+                Rc::new(KnownRule {
+                    target_name: "Y".to_string(),
+                    point: Point { x: 121, y: 464 },
+                }),
+                Rc::new(RelativeRule {
+                    target_name: "Y".to_string(),
+                    reference_name: "X".to_string(),
+                    offset: Vector { dx: -2, dy: 8 },
+                    map: map.clone(),
+                }),
+            ]
+        });
+
+        assert_eq!(map.point("X"), Some(Point { x: 123, y: 456 }));
+    }
+
+    #[test]
     fn returns_none_when_reference_is_missing() {
         let map = Map::build(|map| {
-            vec![Box::new(RelativeRule {
+            vec![Rc::new(RelativeRule {
                 target_name: "Y".to_string(),
                 reference_name: "MISSING".to_string(),
                 offset: Vector { dx: -2, dy: 8 },
