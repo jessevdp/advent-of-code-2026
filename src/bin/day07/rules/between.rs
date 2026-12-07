@@ -2,25 +2,25 @@ use std::rc::Weak;
 
 use aoc::geometry::Point;
 
-use crate::locations::Location;
 use crate::map::Map;
+use crate::rules::Rule;
 
-pub struct BetweenLocation {
-    pub name: String,
-    pub a: String,
-    pub b: String,
+pub struct BetweenRule {
+    pub target_name: String,
+    pub a_name: String,
+    pub b_name: String,
     pub map: Weak<Map>,
 }
 
-impl Location for BetweenLocation {
-    fn name(&self) -> &str {
-        &self.name
+impl Rule for BetweenRule {
+    fn target_name(&self) -> &str {
+        &self.target_name
     }
 
-    fn point(&self) -> Option<Point> {
+    fn resolve(&self) -> Option<Point> {
         let map = self.map.upgrade()?;
-        let point_a = map.point(&self.a)?;
-        let point_b = map.point(&self.b)?;
+        let point_a = map.point(&self.a_name)?;
+        let point_b = map.point(&self.b_name)?;
 
         let min_x = point_a.x.min(point_b.x);
         let max_x = point_a.x.max(point_b.x);
@@ -34,13 +34,13 @@ impl Location for BetweenLocation {
             delta_x % 2,
             0,
             "point {} delta_x ({delta_x}) not cleanly divisible by 2",
-            self.name
+            self.target_name
         );
         assert_eq!(
             delta_y % 2,
             0,
             "point {} delta_y ({delta_y}) not cleanly divisible by 2",
-            self.name
+            self.target_name
         );
 
         Some(Point {
@@ -53,24 +53,24 @@ impl Location for BetweenLocation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::locations::known::KnownLocation;
+    use crate::rules::known::KnownRule;
 
     #[test]
     fn finds_midpoint_between_two_locations() {
         let map = Map::build(|map| {
             vec![
-                Box::new(KnownLocation {
-                    name: "X".to_string(),
+                Box::new(KnownRule {
+                    target_name: "X".to_string(),
                     point: Point { x: 123, y: 456 },
                 }),
-                Box::new(KnownLocation {
-                    name: "Y".to_string(),
+                Box::new(KnownRule {
+                    target_name: "Y".to_string(),
                     point: Point { x: 121, y: 464 },
                 }),
-                Box::new(BetweenLocation {
-                    name: "Z".to_string(),
-                    a: "X".to_string(),
-                    b: "Y".to_string(),
+                Box::new(BetweenRule {
+                    target_name: "Z".to_string(),
+                    a_name: "X".to_string(),
+                    b_name: "Y".to_string(),
                     map: map.clone(),
                 }),
             ]
@@ -83,20 +83,20 @@ mod tests {
     fn returns_none_when_either_reference_is_missing() {
         let map = Map::build(|map| {
             vec![
-                Box::new(KnownLocation {
-                    name: "X".to_string(),
+                Box::new(KnownRule {
+                    target_name: "X".to_string(),
                     point: Point { x: 123, y: 456 },
                 }),
-                Box::new(BetweenLocation {
-                    name: "Z1".to_string(),
-                    a: "X".to_string(),
-                    b: "MISSING".to_string(),
+                Box::new(BetweenRule {
+                    target_name: "Z1".to_string(),
+                    a_name: "X".to_string(),
+                    b_name: "MISSING".to_string(),
                     map: map.clone(),
                 }),
-                Box::new(BetweenLocation {
-                    name: "Z2".to_string(),
-                    a: "MISSING".to_string(),
-                    b: "X".to_string(),
+                Box::new(BetweenRule {
+                    target_name: "Z2".to_string(),
+                    a_name: "MISSING".to_string(),
+                    b_name: "X".to_string(),
                     map: map.clone(),
                 }),
             ]

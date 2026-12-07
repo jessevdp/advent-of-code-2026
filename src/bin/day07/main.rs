@@ -1,5 +1,5 @@
-mod locations;
 mod map;
+mod rules;
 
 use aoc::runner;
 
@@ -9,11 +9,11 @@ use regex::Regex;
 
 use aoc::geometry::{Point, Vector};
 
-use locations::Location;
-use locations::between::BetweenLocation;
-use locations::known::KnownLocation;
-use locations::relative::RelativeLocation;
 use map::Map;
+use rules::Rule;
+use rules::between::BetweenRule;
+use rules::known::KnownRule;
+use rules::relative::RelativeRule;
 
 fn main() {
     runner::run(7, part1, part2);
@@ -40,37 +40,37 @@ fn parse(input: &str) -> Rc<Map> {
     Map::build(|map| {
         input
             .lines()
-            .map(|line| -> Box<dyn Location> {
+            .map(|line| -> Box<dyn Rule> {
                 if let Some(caps) = known_re.captures(line) {
-                    let name = caps["name"].to_string();
+                    let target_name = caps["name"].to_string();
                     let x: isize = caps["x"].parse().unwrap();
                     let y: isize = caps["y"].parse().unwrap();
 
-                    Box::new(KnownLocation {
-                        name,
+                    Box::new(KnownRule {
+                        target_name,
                         point: Point { x, y },
                     })
                 } else if let Some(caps) = relative_re.captures(line) {
-                    let name = caps["name"].to_string();
-                    let reference_location_name = caps["ref"].to_string();
+                    let target_name = caps["name"].to_string();
+                    let reference_name = caps["ref"].to_string();
                     let dx = caps["dx"].parse().unwrap();
                     let dy = caps["dy"].parse().unwrap();
 
-                    Box::new(RelativeLocation {
-                        name,
-                        reference_location_name,
+                    Box::new(RelativeRule {
+                        target_name,
+                        reference_name,
                         offset: Vector { dx, dy },
                         map: map.clone(),
                     })
                 } else if let Some(caps) = between_re.captures(line) {
-                    let name = caps["name"].to_string();
-                    let a = caps["a"].to_string();
-                    let b = caps["b"].to_string();
+                    let target_name = caps["name"].to_string();
+                    let a_name = caps["a"].to_string();
+                    let b_name = caps["b"].to_string();
 
-                    Box::new(BetweenLocation {
-                        name,
-                        a,
-                        b,
+                    Box::new(BetweenRule {
+                        target_name,
+                        a_name,
+                        b_name,
                         map: map.clone(),
                     })
                 } else {
