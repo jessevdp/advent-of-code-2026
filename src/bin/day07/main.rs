@@ -21,7 +21,7 @@ fn main() {
 
 fn part1(input: &str) -> String {
     let map = parse(input);
-    let point = map.get("SHOVEL").unwrap().point();
+    let point = map.point("SHOVEL").unwrap();
     format!("{},{}", point.x, point.y)
 }
 

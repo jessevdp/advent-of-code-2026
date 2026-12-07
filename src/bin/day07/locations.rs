@@ -6,5 +6,5 @@ use aoc::geometry::Point;
 
 pub trait Location {
     fn name(&self) -> &str;
-    fn point(&self) -> Point;
+    fn point(&self) -> Option<Point>;
 }
