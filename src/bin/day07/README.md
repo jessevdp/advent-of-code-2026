@@ -108,3 +108,34 @@ point = location.point(map_of_locations)
 ```
 
 To pass our `Map` around.
+
+### On loop-detection and solvability
+
+(a.k.a -> "Is it possible to know the coordinates of a location given the inputs? And are there no dependency loops in the chain?")
+
+We can just add some metadata to our `Location` interface so we can reason about this separately from the actual calculations. And possibly guard our `Location#point` implementation on that.
+
+```ruby
+class Location
+  def dependent_locations
+    []
+  end
+end
+
+class RelativeLocation
+  def dependent_locations
+    [reference_location]
+  end
+end
+```
+
+Using that information I think we can just walk the nodes. And figure out:
+
+1. is there an infinite loop
+2. are all the dependencies "known" (part of the Map?) -> for the whole dependency graph of our "edge" / entrypoint (like `SHOVEL`).
+
+And then in `Location#point` -> run those checks and exit early if we know that it is not possible to calculate the thing.
+
+Possibly using a base class for `DynamicLocation` because `KnownLocation` does not need this type of guard.
+
+For now, I think I'm still safe to assume (1) there are no infinite loops, and (2) all required dependencies are known.
