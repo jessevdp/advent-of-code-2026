@@ -7,3 +7,4 @@ edition = "2024"
 name = "aoc"
 
 [dependencies]
+regex = "1.13.2"
