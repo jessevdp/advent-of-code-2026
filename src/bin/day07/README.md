@@ -139,3 +139,16 @@ And then in `Location#point` -> run those checks and exit early if we know that 
 Possibly using a base class for `DynamicLocation` because `KnownLocation` does not need this type of guard.
 
 For now, I think I'm still safe to assume (1) there are no infinite loops, and (2) all required dependencies are known.
+
+## Part 2
+
+It seems like I'm going to need to visually print all the locations. But it also seems that there are some locations that can't be resolved. I first tried a super naive `get("X")` ... but that failed with some `called `Option::unwrap()` on a `None` value` error.
+
+After changing `Location::point` to return `Option<Point>`, 206 of the 609 locations resolved (spanning `x: 9176..=13747`, `y: 10060..=16900`). Plotting those 206 points shows no obvious giant X:
+
+![Resolved locations (single definition per name)](./plot_single_definition.svg)
+
+Adding `dependency_names` and scanning the 403 unresolved locations turned up two big surprises:
+
+1. There are **257 missing names** referenced on the right-hand side that never appear on the left-hand side (including `CPFV`, which `X` references).
+2. `inputs/day07.txt` has **804 lines**, yet `Map` only has **609 locations** — meaning 195 instructions share a left-hand-side name with another instruction and are currently being overwritten in the `HashMap`!

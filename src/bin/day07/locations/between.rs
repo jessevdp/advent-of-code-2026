@@ -17,13 +17,10 @@ impl Location for BetweenLocation {
         &self.name
     }
 
-    fn point(&self) -> Point {
-        let map = self.map.upgrade().unwrap();
-        let a = map.get(&self.a).unwrap();
-        let b = map.get(&self.b).unwrap();
-
-        let point_a = a.point();
-        let point_b = b.point();
+    fn point(&self) -> Option<Point> {
+        let map = self.map.upgrade()?;
+        let point_a = map.point(&self.a)?;
+        let point_b = map.point(&self.b)?;
 
         let min_x = point_a.x.min(point_b.x);
         let max_x = point_a.x.max(point_b.x);
@@ -46,10 +43,10 @@ impl Location for BetweenLocation {
             self.name
         );
 
-        Point {
+        Some(Point {
             x: min_x + (delta_x / 2),
             y: min_y + (delta_y / 2),
-        }
+        })
     }
 }
 
@@ -79,6 +76,33 @@ mod tests {
             ]
         });
 
-        assert_eq!(map.get("Z").unwrap().point(), Point { x: 122, y: 460 });
+        assert_eq!(map.point("Z"), Some(Point { x: 122, y: 460 }));
+    }
+
+    #[test]
+    fn returns_none_when_either_reference_is_missing() {
+        let map = Map::build(|map| {
+            vec![
+                Box::new(KnownLocation {
+                    name: "X".to_string(),
+                    point: Point { x: 123, y: 456 },
+                }),
+                Box::new(BetweenLocation {
+                    name: "Z1".to_string(),
+                    a: "X".to_string(),
+                    b: "MISSING".to_string(),
+                    map: map.clone(),
+                }),
+                Box::new(BetweenLocation {
+                    name: "Z2".to_string(),
+                    a: "MISSING".to_string(),
+                    b: "X".to_string(),
+                    map: map.clone(),
+                }),
+            ]
+        });
+
+        assert_eq!(map.point("Z1"), None);
+        assert_eq!(map.point("Z2"), None);
     }
 }

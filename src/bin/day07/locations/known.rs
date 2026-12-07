@@ -12,8 +12,8 @@ impl Location for KnownLocation {
         &self.name
     }
 
-    fn point(&self) -> Point {
-        self.point
+    fn point(&self) -> Option<Point> {
+        Some(self.point)
     }
 }
 
@@ -29,6 +29,6 @@ mod tests {
         };
 
         assert_eq!(loc.name(), "X");
-        assert_eq!(loc.point(), Point { x: 123, y: 456 });
+        assert_eq!(loc.point(), Some(Point { x: 123, y: 456 }));
     }
 }

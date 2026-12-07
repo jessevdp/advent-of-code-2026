@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
+use aoc::geometry::Point;
+
 use crate::locations::Location;
 
 pub struct Map {
@@ -19,20 +21,18 @@ impl Map {
         })
     }
 
-    pub fn get(&self, name: &str) -> Option<&dyn Location> {
-        self.locations.get(name).map(Box::as_ref)
+    pub fn point(&self, name: &str) -> Option<Point> {
+        self.locations.get(name)?.point()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use aoc::geometry::Point;
-
     use super::*;
     use crate::locations::known::KnownLocation;
 
     #[test]
-    fn gets_registered_location_by_name() {
+    fn point_resolves_location_by_name() {
         let map = Map::build(|_| {
             vec![Box::new(KnownLocation {
                 name: "X".to_string(),
@@ -40,7 +40,13 @@ mod tests {
             })]
         });
 
-        assert!(map.get("X").is_some());
-        assert!(map.get("MISSING").is_none());
+        assert_eq!(map.point("X"), Some(Point { x: 123, y: 456 }));
+    }
+
+    #[test]
+    fn point_returns_none_for_missing_location() {
+        let map = Map::build(|_| vec![]);
+
+        assert_eq!(map.point("MISSING"), None);
     }
 }

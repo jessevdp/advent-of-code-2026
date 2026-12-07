@@ -17,10 +17,9 @@ impl Location for RelativeLocation {
         &self.name
     }
 
-    fn point(&self) -> Point {
-        let map = self.map.upgrade().unwrap();
-        let reference_location = map.get(&self.reference_location_name).unwrap();
-        reference_location.point() + self.offset
+    fn point(&self) -> Option<Point> {
+        let map = self.map.upgrade()?;
+        Some(map.point(&self.reference_location_name)? + self.offset)
     }
 }
 
@@ -46,6 +45,20 @@ mod tests {
             ]
         });
 
-        assert_eq!(map.get("Y").unwrap().point(), Point { x: 121, y: 464 });
+        assert_eq!(map.point("Y"), Some(Point { x: 121, y: 464 }));
+    }
+
+    #[test]
+    fn returns_none_when_reference_is_missing() {
+        let map = Map::build(|map| {
+            vec![Box::new(RelativeLocation {
+                name: "Y".to_string(),
+                reference_location_name: "MISSING".to_string(),
+                offset: Vector { dx: -2, dy: 8 },
+                map: map.clone(),
+            })]
+        });
+
+        assert_eq!(map.point("Y"), None);
     }
 }
