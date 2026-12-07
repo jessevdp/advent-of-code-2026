@@ -9,11 +9,11 @@ pub struct KnownLocation {
 
 impl Location for KnownLocation {
     fn name(&self) -> &str {
-        todo!()
+        &self.name
     }
 
     fn point(&self) -> Point {
-        todo!()
+        self.point
     }
 }
 

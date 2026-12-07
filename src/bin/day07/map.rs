@@ -19,8 +19,8 @@ impl Map {
         })
     }
 
-    pub fn get(&self, _name: &str) -> Option<&dyn Location> {
-        todo!()
+    pub fn get(&self, name: &str) -> Option<&dyn Location> {
+        self.locations.get(name).map(Box::as_ref)
     }
 }
 
