@@ -14,11 +14,13 @@ pub struct RelativeLocation {
 
 impl Location for RelativeLocation {
     fn name(&self) -> &str {
-        todo!()
+        &self.name
     }
 
     fn point(&self) -> Point {
-        todo!()
+        let map = self.map.upgrade().unwrap();
+        let reference_location = map.get(&self.reference_location_name).unwrap();
+        reference_location.point() + self.offset
     }
 }
 
