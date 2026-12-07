@@ -1,3 +1,6 @@
+mod locations;
+mod map;
+
 use aoc::runner;
 
 fn main() {

@@ -1,0 +1,46 @@
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
+
+use crate::locations::Location;
+
+pub struct Map {
+    locations: HashMap<String, Box<dyn Location>>,
+}
+
+impl Map {
+    pub fn build(f: impl FnOnce(&Weak<Map>) -> Vec<Box<dyn Location>>) -> Rc<Self> {
+        Rc::new_cyclic(|weak| {
+            let locations = f(weak)
+                .into_iter()
+                .map(|loc| (loc.name().to_string(), loc))
+                .collect();
+
+            Self { locations }
+        })
+    }
+
+    pub fn get(&self, _name: &str) -> Option<&dyn Location> {
+        todo!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use aoc::geometry::Point;
+
+    use super::*;
+    use crate::locations::known::KnownLocation;
+
+    #[test]
+    fn gets_registered_location_by_name() {
+        let map = Map::build(|_| {
+            vec![Box::new(KnownLocation {
+                name: "X".to_string(),
+                point: Point { x: 123, y: 456 },
+            })]
+        });
+
+        assert!(map.get("X").is_some());
+        assert!(map.get("MISSING").is_none());
+    }
+}
