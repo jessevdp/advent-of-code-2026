@@ -23,6 +23,8 @@ impl Rule for RelativeRule {
 
         if name == self.target_name {
             Some(map.resolve_point(&self.reference_name, visited)? + self.offset)
+        } else if name == self.reference_name {
+            Some(map.resolve_point(&self.target_name, visited)? - self.offset)
         } else {
             None
         }
