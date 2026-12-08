@@ -50,4 +50,9 @@ Password length: 8";
     fn part1_matches_example() {
         assert_eq!(part1(EXAMPLE), "dceacbed");
     }
+
+    #[test]
+    fn part2_matches_example() {
+        assert_eq!(part2(EXAMPLE), "edebcaac");
+    }
 }
