@@ -22,37 +22,58 @@ impl Rule for BetweenRule {
         let map = self.map.upgrade()?;
 
         if name == self.target_name {
-            let point_a = map.resolve_point(&self.a_name, visited)?;
-            let point_b = map.resolve_point(&self.b_name, visited)?;
-
-            let min_x = point_a.x.min(point_b.x);
-            let max_x = point_a.x.max(point_b.x);
-            let min_y = point_a.y.min(point_b.y);
-            let max_y = point_a.y.max(point_b.y);
-
-            let delta_x = max_x - min_x;
-            let delta_y = max_y - min_y;
-
-            assert_eq!(
-                delta_x % 2,
-                0,
-                "point {} delta_x ({delta_x}) not cleanly divisible by 2",
-                self.target_name
-            );
-            assert_eq!(
-                delta_y % 2,
-                0,
-                "point {} delta_y ({delta_y}) not cleanly divisible by 2",
-                self.target_name
-            );
-
-            Some(Point {
-                x: min_x + (delta_x / 2),
-                y: min_y + (delta_y / 2),
-            })
+            self.resolve_midpoint(&map, visited)
+        } else if name == self.a_name {
+            self.resolve_endpoint(&map, &self.b_name, visited)
+        } else if name == self.b_name {
+            self.resolve_endpoint(&map, &self.a_name, visited)
         } else {
             None
         }
+    }
+}
+
+impl BetweenRule {
+    fn resolve_midpoint(&self, map: &Map, visited: &HashSet<String>) -> Option<Point> {
+        let point_a = map.resolve_point(&self.a_name, visited)?;
+        let point_b = map.resolve_point(&self.b_name, visited)?;
+
+        let min_x = point_a.x.min(point_b.x);
+        let max_x = point_a.x.max(point_b.x);
+        let min_y = point_a.y.min(point_b.y);
+        let max_y = point_a.y.max(point_b.y);
+
+        let delta_x = max_x - min_x;
+        let delta_y = max_y - min_y;
+
+        assert_eq!(
+            delta_x % 2,
+            0,
+            "point {} delta_x ({delta_x}) not cleanly divisible by 2",
+            self.target_name
+        );
+        assert_eq!(
+            delta_y % 2,
+            0,
+            "point {} delta_y ({delta_y}) not cleanly divisible by 2",
+            self.target_name
+        );
+
+        Some(Point {
+            x: min_x + (delta_x / 2),
+            y: min_y + (delta_y / 2),
+        })
+    }
+
+    fn resolve_endpoint(
+        &self,
+        map: &Map,
+        other_name: &str,
+        visited: &HashSet<String>,
+    ) -> Option<Point> {
+        let midpoint = map.resolve_point(&self.target_name, visited)?;
+        let other = map.resolve_point(other_name, visited)?;
+        Some(midpoint + (midpoint - other))
     }
 }
 
