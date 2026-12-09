@@ -125,6 +125,49 @@ impl<T> Grid<T> {
             cells,
         }
     }
+
+    pub fn flip_horizontal(&self) -> Self
+    where
+        T: Clone,
+    {
+        self.rearrange(self.size, |target| Point {
+            x: self.width() as isize - 1 - target.x,
+            y: target.y,
+        })
+    }
+
+    fn rearrange(&self, new_size: Size, mut source_for_target: impl FnMut(Point) -> Point) -> Self
+    where
+        T: Clone,
+    {
+        assert_eq!(
+            new_size.width * new_size.height,
+            self.cells.len(),
+            "new size {new_size:?} does not match {:?}",
+            self.size
+        );
+
+        let mut cells = Vec::new();
+        let height = new_size.height as isize;
+        let width = new_size.width as isize;
+
+        for y in 0..height {
+            for x in 0..width {
+                let target = Point { x, y };
+                let source = source_for_target(target);
+                let cell = Cell {
+                    point: target,
+                    value: self[source].value.clone(),
+                };
+                cells.push(cell);
+            }
+        }
+
+        Self {
+            size: new_size,
+            cells,
+        }
+    }
 }
 
 impl<T> Index<Point> for Grid<T> {
@@ -501,5 +544,32 @@ mod tests {
                 value: 8,
             }
         );
+    }
+
+    #[test]
+    fn flip_horizontal_reverses_each_row() {
+        let grid = Grid::new(
+            Size {
+                width: 3,
+                height: 2,
+            },
+            vec![1, 2, 3, 4, 5, 6],
+        );
+
+        let flipped = grid.flip_horizontal();
+
+        assert_eq!(
+            flipped.size(),
+            Size {
+                width: 3,
+                height: 2,
+            }
+        );
+        assert_eq!(flipped[Point { x: 0, y: 0 }].value, 3);
+        assert_eq!(flipped[Point { x: 1, y: 0 }].value, 2);
+        assert_eq!(flipped[Point { x: 2, y: 0 }].value, 1);
+        assert_eq!(flipped[Point { x: 0, y: 1 }].value, 6);
+        assert_eq!(flipped[Point { x: 1, y: 1 }].value, 5);
+        assert_eq!(flipped[Point { x: 2, y: 1 }].value, 4);
     }
 }
