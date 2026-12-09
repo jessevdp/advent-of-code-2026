@@ -109,6 +109,22 @@ impl<T> Grid<T> {
     {
         Self::new(size, vec![value; size.width * size.height])
     }
+
+    pub fn map<U>(self, mut f: impl FnMut(T) -> U) -> Grid<U> {
+        let cells = self
+            .cells
+            .into_iter()
+            .map(|cell| Cell {
+                point: cell.point,
+                value: f(cell.value),
+            })
+            .collect();
+
+        Grid {
+            size: self.size,
+            cells,
+        }
+    }
 }
 
 impl<T> Index<Point> for Grid<T> {
@@ -450,5 +466,40 @@ mod tests {
             }
         );
         assert!(grid.iter().all(|cell| cell.value == 7));
+    }
+
+    #[test]
+    fn map_transforms_all_values_and_preserves_points() {
+        let grid = Grid::new(
+            Size {
+                width: 2,
+                height: 2,
+            },
+            vec![1, 2, 3, 4],
+        );
+
+        let doubled = grid.map(|v| v * 2);
+
+        assert_eq!(
+            doubled.size(),
+            Size {
+                width: 2,
+                height: 2,
+            }
+        );
+        assert_eq!(
+            doubled[Point { x: 0, y: 0 }],
+            Cell {
+                point: Point { x: 0, y: 0 },
+                value: 2,
+            }
+        );
+        assert_eq!(
+            doubled[Point { x: 1, y: 1 }],
+            Cell {
+                point: Point { x: 1, y: 1 },
+                value: 8,
+            }
+        );
     }
 }
