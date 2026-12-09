@@ -136,6 +136,21 @@ impl<T> Grid<T> {
         })
     }
 
+    pub fn rotate_90_cw(&self) -> Self
+    where
+        T: Clone,
+    {
+        let new_size = Size {
+            width: self.height(),
+            height: self.width(),
+        };
+
+        self.rearrange(new_size, |target| Point {
+            x: target.y,
+            y: self.height() as isize - 1 - target.x,
+        })
+    }
+
     fn rearrange(&self, new_size: Size, mut source_for_target: impl FnMut(Point) -> Point) -> Self
     where
         T: Clone,
@@ -571,5 +586,32 @@ mod tests {
         assert_eq!(flipped[Point { x: 0, y: 1 }].value, 6);
         assert_eq!(flipped[Point { x: 1, y: 1 }].value, 5);
         assert_eq!(flipped[Point { x: 2, y: 1 }].value, 4);
+    }
+
+    #[test]
+    fn rotate_90_cw_rotates_grid_and_swaps_dimensions() {
+        let grid = Grid::new(
+            Size {
+                width: 3,
+                height: 2,
+            },
+            vec![1, 2, 3, 4, 5, 6],
+        );
+
+        let rotated = grid.rotate_90_cw();
+
+        assert_eq!(
+            rotated.size(),
+            Size {
+                width: 2,
+                height: 3,
+            }
+        );
+        assert_eq!(rotated[Point { x: 0, y: 0 }].value, 4);
+        assert_eq!(rotated[Point { x: 1, y: 0 }].value, 1);
+        assert_eq!(rotated[Point { x: 0, y: 1 }].value, 5);
+        assert_eq!(rotated[Point { x: 1, y: 1 }].value, 2);
+        assert_eq!(rotated[Point { x: 0, y: 2 }].value, 6);
+        assert_eq!(rotated[Point { x: 1, y: 2 }].value, 3);
     }
 }
