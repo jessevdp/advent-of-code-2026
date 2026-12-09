@@ -136,3 +136,5 @@ let left = grid[point + Vector::LEFT].value.unwrap();
 let top_left = grid[point + Vector::UP + Vector::LEFT].value.unwrap();
 ```
 
+## Part 2
+

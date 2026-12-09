@@ -35,7 +35,16 @@ fn part1(input: &str) -> u64 {
     grid[center].value
 }
 
-fn part2(_input: &str) -> u64 {
+fn part2(input: &str) -> String {
+    let anchors = [
+        (1, Point { x: 47, y: 30 }),
+        (2, Point { x: 29, y: 59 }),
+        (3, Point { x: 56, y: 35 }),
+    ];
+    solve_part2(input, &anchors, 2026)
+}
+
+fn solve_part2(_input: &str, _anchors: &[(Id, Point)], _target: Id) -> String {
     todo!()
 }
 
@@ -205,5 +214,15 @@ mod tests {
     #[test]
     fn part1_matches_example() {
         assert_eq!(part1(EXAMPLE), 6);
+    }
+
+    #[test]
+    fn part2_matches_example() {
+        let anchors = [
+            (1, Point { x: 11, y: 20 }),
+            (2, Point { x: 10, y: 22 }),
+            (3, Point { x: 12, y: 20 }),
+        ];
+        assert_eq!(solve_part2(EXAMPLE, &anchors, 7), "12,22");
     }
 }
