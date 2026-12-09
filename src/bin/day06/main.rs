@@ -44,8 +44,60 @@ fn part2(input: &str) -> String {
     solve_part2(input, &anchors, 2026)
 }
 
-fn solve_part2(_input: &str, _anchors: &[(Id, Point)], _target: Id) -> String {
-    todo!()
+fn solve_part2(input: &str, anchors: &[(Id, Point)], target: Id) -> String {
+    let wiring = Wiring::parse(input);
+    let grid = wiring.build_grid();
+
+    let orientations = [
+        grid.rotate_90_cw(),
+        grid.rotate_90_cw().rotate_90_cw(),
+        grid.rotate_90_cw().rotate_90_cw().rotate_90_cw(),
+        grid.flip_horizontal(),
+        grid.flip_horizontal().rotate_90_cw(),
+        grid.flip_horizontal().rotate_90_cw().rotate_90_cw(),
+        grid.flip_horizontal()
+            .rotate_90_cw()
+            .rotate_90_cw()
+            .rotate_90_cw(),
+        grid,
+    ];
+
+    let &[(anchor_id, anchor_world_pos), ref other_anchors @ ..] = anchors else {
+        panic!("need at least one anchor");
+    };
+
+    let others_relative_to_anchor: Vec<_> = other_anchors
+        .iter()
+        .map(|(id, world_pos)| (*id, *world_pos - anchor_world_pos))
+        .collect();
+
+    let point_of = |grid: &Grid<Id>, id: Id| {
+        grid.iter()
+            .find(|cell| cell.value == id)
+            .unwrap()
+            .point
+    };
+
+    for grid in orientations {
+        let anchor_grid_pos = point_of(&grid, anchor_id);
+
+        let grid_to_world = anchor_world_pos - anchor_grid_pos;
+
+        let anchor_matches = |&(id, vector_from_anchor)| {
+            let Some(cell) = grid.get(anchor_grid_pos + vector_from_anchor) else {
+                return false;
+            };
+            cell.value == id
+        };
+
+        if others_relative_to_anchor.iter().all(anchor_matches) {
+            let target_grid_pos = point_of(&grid, target);
+            let target_world_pos = target_grid_pos + grid_to_world;
+            return format!("{},{}", target_world_pos.x, target_world_pos.y);
+        }
+    }
+
+    panic!("not solveable")
 }
 
 type Id = u64;
