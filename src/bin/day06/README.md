@@ -138,3 +138,29 @@ let top_left = grid[point + Vector::UP + Vector::LEFT].value.unwrap();
 
 ## Part 2
 
+A square grid has 8 possible orientations (4 rotations, plus a horizontal flip with 4 rotations). To find the right one, we could generate all 8 grids and pick the one where the 3 reference lights line up:
+
+- Add `rotate` / `flip` helpers to `Grid`.
+- Build the grid from each of the 4 corners, with the two edges in either order (rotating and flipping at build time).
+
+Alternatively, instead of rotating the whole grid, we only care about 4 points (`1`, `2`, `3`, and `2026`). Since the grid has a distinct center, we can compute a `Vector` from the center to each of those points, rotate/flip those vectors, and get their new coordinates:
+
+1. Look up the grid coordinates of `1`, `2`, `3`, and `2026`.
+2. Compute their `dx, dy` relative to the center.
+3. Rotate/flip all 4 vectors the same way (8 orientations).
+4. Check if `1`, `2`, and `3` line up with their target coordinates.
+5. If they do, read the coordinate of `2026`; otherwise try the next orientation.
+
+That's lightweight and reuses `Vector::rotate_90_cw` (plus a new flip method).
+
+On the other hand, adding `rotate` / `flip` to `Grid` itself might be cleaner and reusable for future puzzles.
+
+One catch from the example: the `3×3` grid doesn't sit at `(0, 0)` — light `1` is at `11,20`, `2` at `10,22`, and `3` at `12,20`, so the whole grid is shifted to `(10, 20)`. The prompt doesn't explicitly say the real grid is shifted too, only that lights `1`, `2`, and `3` go at `47,30`, `29,59`, and `56,35`. So we can't assume `(0, 0)` is the top-left corner — we need to handle an arbitrary offset, not just rotation and flipping.
+
+That's OK though... We can translate between "world" and "grid" coordinates sort of easily. The "shape" that 1, 2, 3 must make together is known.
+
+So let's say we get the "grid" location of 1, compare that with its "world" location. We can apply the same (inverse) offset to the other locations. Then check if they match up with 2, 3. And if so: resolve 2026.
+
+We can also use the relative shape of 1,2,3 to find where 2, 3 _should_ be relative to 1. If we calculate `vector_2 = world_pos_2 - world_pos_1` then we can calculate `grid_pos_2 = grid_pos_1 + vector_2`. But I do still think we have to use the offset `world_pos_1 - grid_pos_1` to transform the position of `2026` into "world" coordinates.
+
+In the end I added `flip_horizontal` and `rotate_90_cw` to `Grid` (backed by a shared `rearrange` helper), generated all 8 orientations, and checked each one using light `1` as the anchor: compute the relative vectors from `1` to `2` and `3`, verify they land on `2` and `3` in the grid, and once they match, translate `2026` to world coordinates with `anchor_world_pos - anchor_grid_pos`.
