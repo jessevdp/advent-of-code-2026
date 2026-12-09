@@ -94,6 +94,14 @@ impl<T> Grid<T> {
     pub fn iter(&self) -> std::slice::Iter<'_, Cell<T>> {
         self.cells.iter()
     }
+
+    pub fn set(&mut self, point: Point, value: T) {
+        if let Some(index) = self.index(point) {
+            self.cells[index].value = value
+        } else {
+            panic!("{point:?} out of bounds for {:?}", self.size)
+        }
+    }
 }
 
 impl<T> Index<Point> for Grid<T> {
@@ -377,5 +385,43 @@ mod tests {
     fn parse_with_uneven_rows_panics() {
         let input = concat!("ab\n", "cde\n", "f",);
         Grid::parse(input, |c| c);
+    }
+
+    #[test]
+    fn set_updates_cell_value_at_point() {
+        let mut grid = Grid::new(
+            Size {
+                width: 2,
+                height: 2,
+            },
+            vec![0, 1, 2, 3],
+        );
+
+        grid.set(Point { x: 1, y: 0 }, 99);
+
+        assert_eq!(
+            grid[Point { x: 1, y: 0 }],
+            Cell {
+                point: Point { x: 1, y: 0 },
+                value: 99,
+            }
+        );
+        assert_eq!(grid[Point { x: 0, y: 0 }].value, 0);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Point { x: 2, y: 0 } out of bounds for Size { width: 2, height: 3 }"
+    )]
+    fn set_out_of_bounds_panics() {
+        let mut grid = Grid::new(
+            Size {
+                width: 2,
+                height: 3,
+            },
+            vec![0; 6],
+        );
+
+        grid.set(Point { x: 2, y: 0 }, 42);
     }
 }
