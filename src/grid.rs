@@ -2,7 +2,7 @@ use std::ops::Index;
 
 use crate::geometry::Point;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Grid<T> {
     cells: Vec<Cell<T>>,
     size: Size,
