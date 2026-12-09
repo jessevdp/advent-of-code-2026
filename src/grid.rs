@@ -102,6 +102,13 @@ impl<T> Grid<T> {
             panic!("{point:?} out of bounds for {:?}", self.size)
         }
     }
+
+    pub fn filled(size: Size, value: T) -> Self
+    where
+        T: Clone,
+    {
+        Self::new(size, vec![value; size.width * size.height])
+    }
 }
 
 impl<T> Index<Point> for Grid<T> {
@@ -423,5 +430,25 @@ mod tests {
         );
 
         grid.set(Point { x: 2, y: 0 }, 42);
+    }
+
+    #[test]
+    fn filled_populates_all_cells_with_value() {
+        let grid = Grid::filled(
+            Size {
+                width: 2,
+                height: 3,
+            },
+            7,
+        );
+
+        assert_eq!(
+            grid.size(),
+            Size {
+                width: 2,
+                height: 3,
+            }
+        );
+        assert!(grid.iter().all(|cell| cell.value == 7));
     }
 }
