@@ -75,15 +75,20 @@ impl<T> Grid<T> {
         self.size.height
     }
 
-    pub fn get(&self, point: Point) -> Option<&Cell<T>> {
+    fn index(&self, point: Point) -> Option<usize> {
         let x = usize::try_from(point.x).ok()?;
         let y = usize::try_from(point.y).ok()?;
 
         if x < self.width() && y < self.height() {
-            Some(&self.cells[(self.width() * y) + x])
+            Some((self.width() * y) + x)
         } else {
             None
         }
+    }
+
+    pub fn get(&self, point: Point) -> Option<&Cell<T>> {
+        let index = self.index(point)?;
+        Some(&self.cells[index])
     }
 
     pub fn iter(&self) -> std::slice::Iter<'_, Cell<T>> {
