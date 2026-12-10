@@ -151,34 +151,50 @@ For example, after our initial deductions the grid looks like:
 
 ```
 F-7#F7
-L*....
+L.*...
 F..JF.
 L..7..
 F.....
 L-J#LJ
 ```
 
-The tile I've highlighted with `*` alone _could_ fit: `-` or `7`:
+Starting from the top-left and heading right (`F`, `-`, `7`), the first damaged tile we reach is `*` at `(2, 1)`. Since the `7` above requires a connection from below, `*` _could_ fit `|`, `L`, or `J` (not `-`, `F`, or `7`).
 
-```
-F-7 F-7
-L-. L7.
-F.. F..
-```
-
-But not: `|`, `F`, `L`, or `J`.
-
-If we place `-` and then move on to the next tile:
+If we place `J`, we move left to `(1, 1)`, where both `L` on the left and `J` on the right require a connection:
 
 ```
 F-7#F7
-L-*...
+L*J...
 F..JF.
 L..7..
 F.....
 L-J#LJ
 ```
 
-We MUST place `J`! Which connects up to the `7` above, which connects to the `-` then back to the top-left corner `F` closing the loop too soon. We've hit a dead end.
+We MUST place `-`, which connects to `L` and back up to `F`, closing a 6-tile loop too soon. We've hit a dead end after placing just 2 tiles.
 
-Just how many different branches of this hit a dead end? And how many steps does each take before it reaches a dead end?
+There's no formula to pre-calculate how many branches a board has — it depends on the layout, so you can only find out by actually tracing them. Tracing all possible branches from `F-7` on this `6×6` mainboard (which has 17 damaged tiles left after `repair_deducible`) gives 1 valid solution and 12 dead-end branches (`...` stands for the initial `F-7`):
+
+| Placed tiles | Outcome | Path |
+|---|---|---|
+| 2 | early loop (6/34) | `...J-L` |
+| 8 | dead end (no valid tile) | `...L7J--FL--7JFJ-LF` |
+| 8 | dead end (no valid tile) | `...L7J--FL7JFL-JFJ7` |
+| 9 | dead end (no valid tile) | `...\|LJFJF7\|JF\|\|LJ\|` |
+| 9 | dead end (no valid tile) | `...L7JFL7L7LJ\|\|7F` |
+| 10 | early loop (22/34) | `...L7JFL7JFJ-LFJ7LFJ7L` |
+| 11 | dead end (no valid tile) | `...L7J--FL--7L7LJ\|\|7F` |
+| 11 | dead end (no valid tile) | `...L7JFL7L7LJ\|7LFJ\|7F` |
+| 13 | dead end (no valid tile) | `...L7J--FL--7L7LJ\|7LFJ\|7F` |
+| 13 | dead end (no valid tile) | `...L7J--FL7JFL-J\|F7L7LJ\|\|7F` |
+| 15 | early loop (28/34) | `...\|LJFJF7\|JFL7\|JL7L7--LFJ7L` |
+| 15 | dead end (no valid tile) | `...L7J--FL7JFL-J\|F7L7LJ\|7LFJ\|7F` |
+| 17 | solution | `...\|LJFJF7\|JFL7\|JL7L7F\|J-LFJ7LFJ7L` |
+
+Compare walking those 13 possible branches to the naive brute force approach, where we try all combinations of 6 possible tiles for those 17 damaged tiles (`6^17` = ~17 trillion combinations).
+
+I'm curious if we could potentially speed up the process by running `repair_deducible` after each guess? Would that actually be faster? It would potentially place tiles in completely unconnected places, meaning after running `repair_deducible` I'd have to re-check if we're potentially done now, or if any premature loops occurred (anywhere on the board, or at least anywhere a tile was changed).
+
+The difference between `repair_deducible` and what I'm proposing here is that for now I'm only exploring the position that would be next in the circuit, while in `repair_deducible` I'm scanning if any `Damaged` neighbor has suddenly become deducible.
+
+I don't really know how to judge the tradeoff. On the one hand, just sticking to a single algorithm would keep the code a bit simpler. On the other hand, `repair_deducible` could trim down the amount of branches after a given guess, which might be fairly substantial.
