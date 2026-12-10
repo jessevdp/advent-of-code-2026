@@ -198,3 +198,27 @@ I'm curious if we could potentially speed up the process by running `repair_dedu
 Does that mean that after running `repair_deducible` I'd have to re-check if we're potentially done now? And maybe if any premature loops occurred elsewhere on the board (where tiles changed). Though: only checking our "golden path" might also be fine since a premature loop elsewhere still means our current path will eventually hit a dead end or premature loop.
 
 What would it look like on our example grid? How many branches do we end up exploring? Is it worth trying out?
+
+Suppose we place `|` at `(2, 1)` and run `repair_deducible`. That single guess cascades across the board and immediately fills in 12 more tiles, leaving just 4 damaged tiles in a `2×2` pocket:
+
+```
+F-7#F7
+L7|FJ|
+FJLJFJ
+L..7L7
+F..L7|
+L-J#LJ
+```
+
+Because `(2, 1)` now blocks the right side of `(1, 1)`, `(1, 1)` is forced to be `7`, which forces `J` below it, and the entire right half of the board falls into place. From there, walking the circuit follows known tiles until `(2, 3)`, where only two choices remain (`-` or `F`), and either one deduces the final 3 tiles.
+
+With `repair_deducible` running after every guess, the 13 branches on the `6×6` board drop to 4, at most 2 guesses deep:
+
+| Guesses | Outcome | What happened |
+|---|---|---|
+| 1 (`J` at `(2, 1)`) | early loop (6/34) | `repair_deducible` fills 10 tiles; walk immediately closes `F-7 / L-J` |
+| 1 (`L` at `(2, 1)`) | early loop (22/34) | `repair_deducible` fills 12 tiles, eliminating 9 dead-end branches at once |
+| 2 (`\|` at `(2, 1)`, `-` at `(2, 3)`) | early loop (28/34) | `repair_deducible` fills the last 3 tiles; walk closes early |
+| 2 (`\|` at `(2, 1)`, `F` at `(2, 3)`) | solution (34/34) | `repair_deducible` fills the last 3 tiles; walk visits every trace |
+
+That's a big win even on a `6×6` board! Let's try this!
