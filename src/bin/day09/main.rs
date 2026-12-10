@@ -61,4 +61,14 @@ L...#...-.
     fn part1_matches_large_example() {
         assert_eq!(part1(LARGE_EXAMPLE), 1853455);
     }
+
+    #[test]
+    fn part2_matches_example() {
+        assert_eq!(part2(EXAMPLE), 662985);
+    }
+
+    #[test]
+    fn part2_matches_large_example() {
+        assert_eq!(part2(LARGE_EXAMPLE), 2663193);
+    }
 }

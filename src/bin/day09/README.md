@@ -129,4 +129,6 @@ I might actually just start there. Instead of sequential passes.
 
 This part is straightforward. Each trace has a fixed base print time (and obstructions or still-damaged tiles contribute `0`), multiplied by a position factor of `1 + y + (x * 1000)`. Summing that across every cell in the grid gives the total print time.
 
+## Part 2
+
 
