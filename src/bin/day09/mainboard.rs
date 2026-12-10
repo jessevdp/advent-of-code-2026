@@ -18,7 +18,7 @@ impl Mainboard {
         Self { grid }
     }
 
-    pub fn repair(&mut self) {
+    pub fn repair_deducible(&mut self) {
         let mut queue: Vec<_> = self
             .grid
             .iter()
@@ -31,7 +31,7 @@ impl Mainboard {
                 continue;
             }
 
-            if self.repair_point(point) {
+            if self.deduce_point(point) {
                 for neighbor in self.neighbors(point) {
                     if neighbor.value == Tile::Damaged {
                         queue.push(neighbor.point);
@@ -41,7 +41,7 @@ impl Mainboard {
         }
     }
 
-    fn repair_point(&mut self, point: Point) -> bool {
+    fn deduce_point(&mut self, point: Point) -> bool {
         if let Some(cell) = self.grid.get(point) {
             let tile = cell.value;
             let edges = self.edges(point);
@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn repair_matches_example() {
+    fn repair_deducible_matches_example() {
         let mut board = Mainboard::parse(
             "\
 ...#..
@@ -139,7 +139,7 @@ F.....
 L-J#LJ",
         );
 
-        board.repair();
+        board.repair_deducible();
 
         for cell in expected.grid.iter() {
             assert_eq!(
