@@ -1,11 +1,17 @@
+mod mainboard;
+
+use mainboard::Mainboard;
+
 use aoc::runner;
 
 fn main() {
     runner::run(9, part1, part2);
 }
 
-fn part1(_input: &str) -> usize {
-    todo!()
+fn part1(input: &str) -> usize {
+    let mut mainboard = Mainboard::parse(input);
+    mainboard.repair();
+    mainboard.print_time()
 }
 
 fn part2(_input: &str) -> usize {
