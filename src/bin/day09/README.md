@@ -133,9 +133,21 @@ This part is straightforward. Each trace has a fixed base print time (and obstru
 
 Fully repairing the mainboard.. I think loop detection is going to be my friend here. The description even states "single closed loop", but also incrementally: there's lots and lots of places where picking one tile over another would create a closed loop that's too short. Essentially rendering that `Edge` as `Blocked`.
 
-But other than that, I have no idea where to start. If we take this back down to the "single tile" level: there's lots of viable tiles. Lots and lots of "variations" of the grid to explore that will ultimately hit a dead end.
+But other than that, I have no idea where to start.
 
-Just how many possibilities? Let's see if we can calculate that for the small example grid. Which, after our initial deductions looks like:
+If we take this back down to the "single tile" level: there's lots of viable tiles. Lots and lots of "variations" of the grid that won't connect.
+
+Simple brute force, where we just place one of the 6 tiles in every `Damaged` position then check for validity, is not going to work. Even if we can disregard permutations quite quickly on the first tile that doesn't connect.
+
+I think we have to start from the first "normal" tile we find:
+
+1. If properly connected, move there. (Back to 1.)
+2. If not: figure out which tiles _could_ realistically be placed here (the `Tile::from_edges` logic from pt1 extended to also generate the _potentially possible_ tiles in a situation with more unknowns).
+3. For each of those, back to 1.
+4. If what we just placed closes the loop prematurely or hits a dead end, this path isn't the one.
+
+
+For example, after our initial deductions the grid looks like:
 
 ```
 F-7#F7
@@ -169,4 +181,4 @@ L-J#LJ
 
 We MUST place `J`! Which connects up to the `7` above, which connects to the `-` then back to the top-left corner `F` closing the loop too soon. We've hit a dead end.
 
-Just how many different permutations of this hit a dead end? And how many steps does each take before it reaches a dead end?
+Just how many different branches of this hit a dead end? And how many steps does each take before it reaches a dead end?
