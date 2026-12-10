@@ -193,8 +193,8 @@ There's no formula to pre-calculate how many branches a board has — it depends
 
 Compare walking those 13 possible branches to the naive brute force approach, where we try all combinations of 6 possible tiles for those 17 damaged tiles (`6^17` = ~17 trillion combinations).
 
-I'm curious if we could potentially speed up the process by running `repair_deducible` after each guess? Would that actually be faster? It would potentially place tiles in completely unconnected places, meaning after running `repair_deducible` I'd have to re-check if we're potentially done now, or if any premature loops occurred (anywhere on the board, or at least anywhere a tile was changed).
+I'm curious if we could potentially speed up the process by running `repair_deducible` after each guess? Would that actually be faster? It would/could place tiles in completely unconnected places. Potentially massively speeding things up?
 
-The difference between `repair_deducible` and what I'm proposing here is that for now I'm only exploring the position that would be next in the circuit, while in `repair_deducible` I'm scanning if any `Damaged` neighbor has suddenly become deducible.
+Does that mean that after running `repair_deducible` I'd have to re-check if we're potentially done now? And maybe if any premature loops occurred elsewhere on the board (where tiles changed). Though: only checking our "golden path" might also be fine since a premature loop elsewhere still means our current path will eventually hit a dead end or premature loop.
 
-I don't really know how to judge the tradeoff. On the one hand, just sticking to a single algorithm would keep the code a bit simpler. On the other hand, `repair_deducible` could trim down the amount of branches after a given guess, which might be fairly substantial.
+What would it look like on our example grid? How many branches do we end up exploring? Is it worth trying out?
