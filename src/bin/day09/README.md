@@ -131,4 +131,42 @@ This part is straightforward. Each trace has a fixed base print time (and obstru
 
 ## Part 2
 
+Fully repairing the mainboard.. I think loop detection is going to be my friend here. The description even states "single closed loop", but also incrementally: there's lots and lots of places where picking one tile over another would create a closed loop that's too short. Essentially rendering that `Edge` as `Blocked`.
 
+But other than that, I have no idea where to start. If we take this back down to the "single tile" level: there's lots of viable tiles. Lots and lots of "variations" of the grid to explore that will ultimately hit a dead end.
+
+Just how many possibilities? Let's see if we can calculate that for the small example grid. Which, after our initial deductions looks like:
+
+```
+F-7#F7
+L*....
+F..JF.
+L..7..
+F.....
+L-J#LJ
+```
+
+The tile I've highlighted with `*` alone _could_ fit: `-` or `7`:
+
+```
+F-7 F-7
+L-. L7.
+F.. F..
+```
+
+But not: `|`, `F`, `L`, or `J`.
+
+If we place `-` and then move on to the next tile:
+
+```
+F-7#F7
+L-*...
+F..JF.
+L..7..
+F.....
+L-J#LJ
+```
+
+We MUST place `J`! Which connects up to the `7` above, which connects to the `-` then back to the top-left corner `F` closing the loop too soon. We've hit a dead end.
+
+Just how many different permutations of this hit a dead end? And how many steps does each take before it reaches a dead end?
