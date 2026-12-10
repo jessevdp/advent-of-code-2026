@@ -10,7 +10,7 @@ fn main() {
 
 fn part1(input: &str) -> usize {
     let mut mainboard = Mainboard::parse(input);
-    mainboard.repair();
+    mainboard.repair_deducible();
     mainboard.print_time()
 }
 
