@@ -8,52 +8,76 @@ use edge::{Edge, Edges};
 use side::Side;
 use tile::Tile;
 
+#[derive(Clone)]
 pub struct Mainboard {
     grid: Grid<Tile>,
+    trace_capacity: usize,
 }
 
 impl Mainboard {
     pub fn parse(input: &str) -> Self {
         let grid = Grid::parse(input, Tile::parse);
-        Self { grid }
+        let trace_capacity = grid
+            .iter()
+            .filter(|cell| cell.value != Tile::Obstruction)
+            .count();
+        Self {
+            grid,
+            trace_capacity,
+        }
+    }
+
+    pub fn print_time(&self) -> usize {
+        let mut total = 0;
+        for cell in self.grid.iter() {
+            let x = cell.point.x as usize;
+            let y = cell.point.y as usize;
+            let factor = 1 + y + (x * 1000);
+            total += cell.value.print_time() * factor;
+        }
+        total
     }
 
     pub fn repair_deducible(&mut self) {
-        let mut queue: Vec<_> = self
-            .grid
-            .iter()
-            .filter(|c| c.value == Tile::Damaged)
-            .map(|c| c.point)
-            .collect();
+        self.deduce_from(self.damaged_points());
+    }
+
+    fn deduce_from(&mut self, mut queue: Vec<Point>) -> Option<Vec<Point>> {
+        let mut changed = Vec::new();
 
         while let Some(point) = queue.pop() {
             if self.grid[point].value != Tile::Damaged {
                 continue;
             }
 
-            if self.deduce_point(point) {
-                for neighbor in self.neighbors(point) {
-                    if neighbor.value == Tile::Damaged {
-                        queue.push(neighbor.point);
-                    }
+            match Tile::possible(self.edges(point)).as_slice() {
+                [] => return None,
+                &[tile] => {
+                    self.grid.set(point, tile);
+                    changed.push(point);
+                    queue.extend(self.damaged_neighbors(point));
                 }
+                _ => continue,
             }
         }
+
+        Some(changed)
     }
 
-    fn deduce_point(&mut self, point: Point) -> bool {
-        if let Some(cell) = self.grid.get(point) {
-            let tile = cell.value;
-            let edges = self.edges(point);
-            if let Some(newtile) = Tile::from_edges(edges)
-                && newtile != tile
-            {
-                self.grid.set(point, newtile);
-                return true;
-            }
-        }
+    fn damaged_points(&self) -> Vec<Point> {
+        self.grid
+            .iter()
+            .filter(|c| c.value == Tile::Damaged)
+            .map(|c| c.point)
+            .collect()
+    }
 
-        false
+    fn damaged_neighbors(&self, point: Point) -> Vec<Point> {
+        self.neighbors(point)
+            .into_iter()
+            .filter(|c| c.value == Tile::Damaged)
+            .map(|c| c.point)
+            .collect()
     }
 
     fn edges(&self, point: Point) -> Edges {
@@ -82,17 +106,6 @@ impl Mainboard {
             .into_iter()
             .filter_map(|dir| self.grid.get(point + dir).copied())
             .collect()
-    }
-
-    pub fn print_time(&self) -> usize {
-        let mut total = 0;
-        for cell in self.grid.iter() {
-            let x = cell.point.x as usize;
-            let y = cell.point.y as usize;
-            let factor = 1 + y + (x * 1000);
-            total += cell.value.print_time() * factor;
-        }
-        total
     }
 }
 
