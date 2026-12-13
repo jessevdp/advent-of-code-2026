@@ -1,4 +1,5 @@
 mod edge;
+mod path;
 mod side;
 mod tile;
 
