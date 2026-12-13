@@ -3,9 +3,13 @@ mod path;
 mod side;
 mod tile;
 
+use std::fmt;
+use std::iter::once;
+
 use aoc::geometry::{Point, Vector};
 use aoc::grid::{Cell, Grid};
 use edge::{Edge, Edges};
+use path::Path;
 use side::Side;
 use tile::Tile;
 
@@ -41,6 +45,59 @@ impl Mainboard {
 
     pub fn repair_deducible(&mut self) {
         self.deduce_from(self.damaged_points());
+    }
+
+    pub fn repair_full(&mut self) {
+        self.repair_deducible();
+
+        loop {
+            let mut changed = false;
+
+            for point in self.damaged_points() {
+                if self.grid[point].value != Tile::Damaged {
+                    continue;
+                }
+
+                let mut possible_futures: Vec<_> = Tile::possible(self.edges(point))
+                    .into_iter()
+                    .filter_map(|tile| self.try_repair_full_with_guess(point, tile))
+                    .take(2) // take 2 at most, if more than 2 survive we can't know which (yet)
+                    .collect();
+
+                if possible_futures.len() == 1 {
+                    *self = possible_futures.pop().unwrap();
+                    changed = true
+                }
+            }
+
+            if !changed {
+                break;
+            }
+        }
+
+        if !self.damaged_points().is_empty() {
+            panic!("could not fully repair mainboard")
+        }
+    }
+
+    fn try_repair_full_with_guess(&self, point: Point, tile: Tile) -> Option<Self> {
+        let mut clone = self.clone();
+        clone.grid.set(point, tile);
+
+        let Some(changed) = clone.deduce_from(self.damaged_neighbors(point)) else {
+            // ran into a contradiction -> this future is impossible
+            return None;
+        };
+
+        for p in once(point).chain(changed) {
+            let path = Path::walk(&clone, p);
+            if path.is_loop() && path.len() < self.trace_capacity {
+                // a change closed a loop that's too short -> this future is impossible
+                return None;
+            }
+        }
+
+        Some(clone)
     }
 
     fn deduce_from(&mut self, mut queue: Vec<Point>) -> Option<Vec<Point>> {
@@ -107,6 +164,12 @@ impl Mainboard {
             .into_iter()
             .filter_map(|dir| self.grid.get(point + dir).copied())
             .collect()
+    }
+}
+
+impl fmt::Display for Mainboard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.grid)
     }
 }
 

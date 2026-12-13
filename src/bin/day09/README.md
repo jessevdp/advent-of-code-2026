@@ -131,4 +131,159 @@ This part is straightforward. Each trace has a fixed base print time (and obstru
 
 ## Part 2
 
+Fully repairing the mainboard.. I think loop detection is going to be my friend here. The description even states "single closed loop", and that also helps incrementally: there's lots of places where picking one tile over another would create a closed loop that's too short. Essentially rendering that `Edge` as `Blocked`.
 
+### Naive brute force
+
+Even after Part 1's local deduction fills in everything it can, trying all 6 trace shapes in every remaining damaged cell isn't going to work:
+
+| Board | Damaged left after Part 1 | `6^n` combinations |
+|---|---|---|
+| `6×6` example | 17 | `1.7 × 10^13` (~17 trillion) |
+| `10×10` example | 32 | `8.0 × 10^24` |
+| `140×140` input | 2,102 | `4.7 × 10^1,635` |
+
+Even the tiny `6×6` example leaves 17 trillion combinations. We need something smarter than trying every permutation.
+
+### Walking and branching
+
+Instead of guessing across the whole board at once, I can start from the first known trace tile and walk the loop step by step:
+
+1. Compute the target loop length (`width * height - obstructions`).
+2. Start at a known trace tile and walk along one of its connected sides.
+3. If the next tile is already known and connects back to us, keep walking.
+4. Whenever we hit a damaged tile along the path, there are several possible tiles that could fit here based on its known edges. We list all of them, spawn a branch for each possible future, and keep walking each one until it either finishes the full loop, hits a dead end, or closes a loop too early.
+
+For example, after Part 1's deductions the `6×6` grid looks like:
+
+```
+F-7#F7
+L.*...
+F..JF.
+L..7..
+F.....
+L-J#LJ
+```
+
+Starting from the top-left and heading right (`F`, `-`, `7`), the first damaged tile we reach is `*` at `(2, 1)`. Since the `7` above requires a connection from below, `*` could fit `|`, `L`, or `J` (not `-`, `F`, or `7`).
+
+If we place `J`, we move left to `(1, 1)`, where both `L` on the left and `J` on the right require a connection:
+
+```
+F-7#F7
+L*J...
+F..JF.
+L..7..
+F.....
+L-J#LJ
+```
+
+We must place `-`, which connects to `L` and back up to `F`, closing a 6-tile loop too soon. We've hit a dead end after placing just 2 tiles.
+
+Tracing all possible branches from `F-7` on this `6×6` board gives 1 valid solution and 12 dead-end branches (`...` stands for the initial `F-7`):
+
+| Placed tiles | Outcome | Path |
+|---|---|---|
+| 2 | early loop (6/34) | `...J-L` |
+| 8 | dead end (no valid tile) | `...L7J--FL--7JFJ-LF` |
+| 8 | dead end (no valid tile) | `...L7J--FL7JFL-JFJ7` |
+| 9 | dead end (no valid tile) | `...\|LJFJF7\|JF\|\|LJ\|` |
+| 9 | dead end (no valid tile) | `...L7JFL7L7LJ\|\|7F` |
+| 10 | early loop (22/34) | `...L7JFL7JFJ-LFJ7LFJ7L` |
+| 11 | dead end (no valid tile) | `...L7J--FL--7L7LJ\|\|7F` |
+| 11 | dead end (no valid tile) | `...L7JFL7L7LJ\|7LFJ\|7F` |
+| 13 | dead end (no valid tile) | `...L7J--FL--7L7LJ\|7LFJ\|7F` |
+| 13 | dead end (no valid tile) | `...L7J--FL7JFL-J\|F7L7LJ\|\|7F` |
+| 15 | early loop (28/34) | `...\|LJFJF7\|JFL7\|JL7L7--LFJ7L` |
+| 15 | dead end (no valid tile) | `...L7J--FL7JFL-J\|F7L7LJ\|7LFJ\|7F` |
+| 17 | solution | `...\|LJFJF7\|JFL7\|JL7L7F\|J-LFJ7LFJ7L` |
+
+We can speed this up by running `repair_deducible` after each guess. Placing `|` at `(2, 1)` and deducing immediately cascades across the board and fills in 12 more tiles, leaving just 4 damaged tiles in a `2×2` pocket:
+
+```
+F-7#F7
+L7|FJ|
+FJLJFJ
+L..7L7
+F..L7|
+L-J#LJ
+```
+
+With `repair_deducible` running after every guess, the 13 branches on the `6×6` board drop to 4, at most 2 guesses deep:
+
+| Guesses | Outcome | What happened |
+|---|---|---|
+| 1 (`J` at `(2, 1)`) | early loop (6/34) | `repair_deducible` fills 10 tiles; walk immediately closes `F-7 / L-J` |
+| 1 (`L` at `(2, 1)`) | early loop (22/34) | `repair_deducible` fills 12 tiles, eliminating 9 dead-end branches at once |
+| 2 (`\|` at `(2, 1)`, `-` at `(2, 3)`) | early loop (28/34) | `repair_deducible` fills the last 3 tiles; walk closes early |
+| 2 (`\|` at `(2, 1)`, `F` at `(2, 3)`) | solution (34/34) | `repair_deducible` fills the last 3 tiles; walk visits every trace |
+
+That's a big win on the `6×6` board, and it also solves the `10×10` example. On the real `140×140` input though, it's way too slow and runs out of memory.
+
+#### Extra rules on top of Part 1
+
+Whenever we place a tile — either a guess or something deduced after a guess — we can reject a branch right away if it breaks either of two rules:
+
+- It makes a neighboring tile impossible (0 possible shapes left, which also covers dead ends).
+- It closes a premature loop shorter than the full circuit.
+
+#### Why branching is too slow
+
+Even with those extra rules, branching still blows up on the real `140×140` input.
+
+Walking from `(0, 0)`, the first 14 damaged tiles we hit along the path all have only 1 surviving option. Then at step 459, we hit a `2×2` pocket at `(31, 10)`:
+
+```
+Before      Option |    Option 7
+-J..FJ      -J||FJ      -JLJFJ
+--..|#      --J||#      ---7|#
+---J|F      ---J|F      ---J|F
+```
+
+**Both** `|` and `7` survive. Neither makes any neighbor impossible, neither hits a dead end, and neither closes an early loop. We just don't have enough information in this part of the board yet to know which one is right.
+
+So the walker keeps both futures alive and keeps walking. Following one of them, it doesn't hit a contradiction until step ~2,750 — after passing **15 more** 2-way branch points along the way. That's `2^15` (over 32,000) combinations of unrelated pockets explored before it can even unwind a single wrong guess, and we're only ~14% of the way around the board. Keeping all those possible futures alive multiplies out of control.
+
+### Skipping what we don't know yet
+
+What separates the new approach from branching is simple: we don't need to guess at all.
+
+When a spot on the board still has 2 or more possible futures, we just don't have enough information to be working on that part of the mainboard right now. Instead of keeping those futures around and branching over them, we skip that spot and move on, because other places on the grid _are_ solvable right now.
+
+We use the exact same checks we already had: for each damaged tile, we test each possible shape on a cloned board, run local deduction from its damaged neighbors (rejecting the future if any neighbor ends up with 0 possible shapes), and walk from every changed tile to reject any premature loop. If **only 1** possible future survives, we know that tile (and everything it deduced) must be right, so we keep that board. If 2 or more survive, we throw the clones away and leave that spot alone for now.
+
+Here's a real `4×4` pocket from the `140×140` input where Part 1 gets stuck:
+
+```
+F7#F
+|..J
+L..F
+#FJ|
+```
+
+Every `.` has two unknown neighbors, so Part 1 can't touch it. Testing the possible tiles at `(1, 1)` and deducing gives 2 ways to fill the pocket:
+
+```
+Option 1    Option 2
+F7#F        F7#F
+|L-J        ||FJ
+L-7F        LJ|F
+#FJ|        #FJ|
+```
+
+Option 2 closes a 6-tile loop (`F7 / || / LJ`) right away, so it's out. Only Option 1 survives, and the whole pocket gets solved without guessing.
+
+We keep doing passes over the board for as long as we have enough information to solve little bits in different areas. Each pass feeds new information to neighboring pockets until the whole board comes together. On the `140×140` input, it finishes in just 3 passes:
+
+| Pass | Damaged tiles left |
+|---|---|
+| After Part 1 | 2,102 |
+| Pass 1 | 104 |
+| Pass 2 | 10 |
+| Pass 3 | 0 |
+
+If a pass ever finished with damaged tiles still left, _that_ would be the point where we'd have to branch over multiple possible futures. For this input we never even hit that.
+
+#### Performance note
+
+I wondered if walking a path from scratch on every changed tile (`O(N)` in the worst case) would be too slow, and thought about caching and merging path segments as tiles get placed. Turns out it wasn't needed — the uncached version solves the `140×140` input in ~33ms.

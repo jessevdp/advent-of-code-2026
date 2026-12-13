@@ -14,8 +14,10 @@ fn part1(input: &str) -> usize {
     mainboard.print_time()
 }
 
-fn part2(_input: &str) -> usize {
-    todo!()
+fn part2(input: &str) -> usize {
+    let mut mainboard = Mainboard::parse(input);
+    mainboard.repair_full();
+    mainboard.print_time()
 }
 
 #[cfg(test)]

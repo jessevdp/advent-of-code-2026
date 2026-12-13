@@ -1,3 +1,5 @@
+use std::fmt;
+
 use super::edge::{Edge, Edges};
 use super::side::Side;
 
@@ -100,6 +102,32 @@ impl Tile {
                 .all(|&(side, edge)| edge == Unknown || tile.edge(side) == edge)
         })
         .collect()
+    }
+}
+
+impl fmt::Display for Tile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let ch = match self {
+            Obstruction => '#',
+            Damaged => '.',
+            Vertical => '|',
+            Horizontal => '-',
+            BottomRight => 'F',
+            BottomLeft => '7',
+            TopRight => 'L',
+            TopLeft => 'J',
+        };
+        // let ch = match self {
+        //     Obstruction => '#',
+        //     Damaged => '.',
+        //     Vertical => '│',
+        //     Horizontal => '─',
+        //     BottomRight => '┌',
+        //     BottomLeft => '┐',
+        //     TopRight => '└',
+        //     TopLeft => '┘',
+        // };
+        write!(f, "{ch}")
     }
 }
 
