@@ -1,3 +1,4 @@
+use std::fmt;
 use std::ops::Index;
 
 use crate::geometry::Point;
@@ -193,6 +194,25 @@ impl<T> Index<Point> for Grid<T> {
             panic!("{point:?} out of bounds for {:?}", self.size)
         };
         cell
+    }
+}
+
+impl<T: fmt::Display> fmt::Display for Grid<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.size.width == 0 {
+            return Ok(());
+        }
+
+        for (y, row) in self.cells.chunks(self.size.width).enumerate() {
+            if y > 0 {
+                writeln!(f)?;
+            }
+            for cell in row {
+                write!(f, "{}", cell.value)?;
+            }
+        }
+
+        Ok(())
     }
 }
 
