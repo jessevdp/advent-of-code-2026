@@ -33,40 +33,11 @@ impl Tile {
     }
 
     pub fn edge(&self, side: Side) -> Edge {
-        match (self, side) {
-            (Obstruction, _) => Blocked,
-            (Damaged, _) => Unknown,
-            (Vertical, Bottom | Top) => Required,
-            (Horizontal, Left | Right) => Required,
-            (BottomRight, Bottom | Right) => Required,
-            (BottomLeft, Bottom | Left) => Required,
-            (TopRight, Top | Right) => Required,
-            (TopLeft, Top | Left) => Required,
+        match self {
+            Obstruction => Blocked,
+            Damaged => Unknown,
+            _ if self.sides().is_some_and(|s| s.contains(&side)) => Required,
             _ => Blocked,
-        }
-    }
-
-    pub fn from_edges(edges: Edges) -> Option<Self> {
-        match (edges.top, edges.bottom, edges.left, edges.right) {
-            (Required, Required, _, _) => Some(Vertical),
-            (_, _, Blocked, Blocked) => Some(Vertical),
-
-            (_, _, Required, Required) => Some(Horizontal),
-            (Blocked, Blocked, _, _) => Some(Horizontal),
-
-            (_, Required, Required, _) => Some(BottomLeft),
-            (Blocked, _, _, Blocked) => Some(BottomLeft),
-
-            (Required, _, _, Required) => Some(TopRight),
-            (_, Blocked, Blocked, _) => Some(TopRight),
-
-            (Required, _, Required, _) => Some(TopLeft),
-            (_, Blocked, _, Blocked) => Some(TopLeft),
-
-            (_, Required, _, Required) => Some(BottomRight),
-            (Blocked, _, Blocked, _) => Some(BottomRight),
-
-            _ => None,
         }
     }
 
@@ -81,6 +52,63 @@ impl Tile {
             TopRight => 11,
             TopLeft => 13,
         }
+    }
+
+    pub fn sides(&self) -> Option<[Side; 2]> {
+        match self {
+            Vertical => Some([Top, Bottom]),
+            Horizontal => Some([Left, Right]),
+            BottomRight => Some([Bottom, Right]),
+            BottomLeft => Some([Bottom, Left]),
+            TopRight => Some([Top, Right]),
+            TopLeft => Some([Top, Left]),
+            Obstruction | Damaged => None,
+        }
+    }
+
+    pub fn exit_side(&self, entry: Side) -> Option<Side> {
+        let [a, b] = self.sides()?;
+        if entry == a {
+            Some(b)
+        } else if entry == b {
+            Some(a)
+        } else {
+            None
+        }
+    }
+
+    pub fn from_edges(edges: Edges) -> Option<Self> {
+        let possible_tiles = Self::possible(edges);
+        if possible_tiles.len() == 1 {
+            Some(possible_tiles[0])
+        } else {
+            None
+        }
+    }
+
+    pub fn possible(edges: Edges) -> Vec<Self> {
+        let constraints = [
+            (Top, edges.top),
+            (Bottom, edges.bottom),
+            (Left, edges.left),
+            (Right, edges.right),
+        ];
+
+        [
+            Vertical,
+            Horizontal,
+            BottomRight,
+            BottomLeft,
+            TopRight,
+            TopLeft,
+        ]
+        .into_iter()
+        .filter(|tile| {
+            constraints
+                .iter()
+                .all(|&(side, edge)| edge == Unknown || tile.edge(side) == edge)
+        })
+        .collect()
     }
 }
 
@@ -329,6 +357,134 @@ mod tests {
 
         for (tile, expected) in cases {
             assert_eq!(tile.print_time(), expected, "{tile:?}");
+        }
+    }
+
+    #[test]
+    fn sides_for_all_tiles() {
+        let cases = [
+            (Obstruction, None),
+            (Damaged, None),
+            (Vertical, Some([Top, Bottom])),
+            (Horizontal, Some([Left, Right])),
+            (BottomRight, Some([Bottom, Right])),
+            (BottomLeft, Some([Bottom, Left])),
+            (TopRight, Some([Top, Right])),
+            (TopLeft, Some([Top, Left])),
+        ];
+
+        for (tile, expected) in cases {
+            assert_eq!(tile.sides(), expected, "{tile:?}");
+        }
+    }
+
+    #[test]
+    fn exit_side_for_all_tiles() {
+        let cases = [
+            // (tile, top, bottom, left, right)
+            (Obstruction, None, None, None, None),
+            (Damaged, None, None, None, None),
+            (Vertical, Some(Bottom), Some(Top), None, None),
+            (Horizontal, None, None, Some(Right), Some(Left)),
+            (BottomRight, None, Some(Right), None, Some(Bottom)),
+            (BottomLeft, None, Some(Left), Some(Bottom), None),
+            (TopRight, Some(Right), None, None, Some(Top)),
+            (TopLeft, Some(Left), None, Some(Top), None),
+        ];
+
+        for (tile, top, bottom, left, right) in cases {
+            assert_eq!(tile.exit_side(Top), top, "{tile:?} entering from Top");
+            assert_eq!(
+                tile.exit_side(Bottom),
+                bottom,
+                "{tile:?} entering from Bottom"
+            );
+            assert_eq!(tile.exit_side(Left), left, "{tile:?} entering from Left");
+            assert_eq!(tile.exit_side(Right), right, "{tile:?} entering from Right");
+        }
+    }
+
+    #[test]
+    fn possible_filters_valid_traces() {
+        let cases: &[(Edges, &[Tile])] = &[
+            (
+                Edges {
+                    top: Unknown,
+                    bottom: Unknown,
+                    left: Unknown,
+                    right: Unknown,
+                },
+                &[
+                    Vertical,
+                    Horizontal,
+                    BottomRight,
+                    BottomLeft,
+                    TopRight,
+                    TopLeft,
+                ],
+            ),
+            (
+                Edges {
+                    top: Required,
+                    bottom: Unknown,
+                    left: Unknown,
+                    right: Unknown,
+                },
+                &[Vertical, TopRight, TopLeft],
+            ),
+            (
+                Edges {
+                    top: Required,
+                    bottom: Unknown,
+                    left: Blocked,
+                    right: Unknown,
+                },
+                &[Vertical, TopRight],
+            ),
+            (
+                Edges {
+                    top: Required,
+                    bottom: Required,
+                    left: Unknown,
+                    right: Unknown,
+                },
+                &[Vertical],
+            ),
+            (
+                Edges {
+                    top: Blocked,
+                    bottom: Unknown,
+                    left: Blocked,
+                    right: Unknown,
+                },
+                &[BottomRight],
+            ),
+            (
+                Edges {
+                    top: Required,
+                    bottom: Required,
+                    left: Required,
+                    right: Unknown,
+                },
+                &[],
+            ),
+            (
+                Edges {
+                    top: Blocked,
+                    bottom: Blocked,
+                    left: Blocked,
+                    right: Unknown,
+                },
+                &[],
+            ),
+        ];
+
+        for &(edges, expected) in cases {
+            let got = Tile::possible(edges);
+            assert_eq!(got.len(), expected.len(), "{edges:?}: got {got:?}");
+            for tile in expected {
+                assert!(got.contains(tile), "{edges:?}: missing {tile:?} in {got:?}");
+            }
         }
     }
 }
