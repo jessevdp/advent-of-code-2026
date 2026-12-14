@@ -96,6 +96,28 @@ impl<T> Grid<T> {
         self.cells.iter()
     }
 
+    pub fn rows(&self) -> impl Iterator<Item = impl Iterator<Item = &Cell<T>>> {
+        (0..self.height()).map(move |y| {
+            (0..self.width()).map(move |x| {
+                &self[Point {
+                    x: x as isize,
+                    y: y as isize,
+                }]
+            })
+        })
+    }
+
+    pub fn columns(&self) -> impl Iterator<Item = impl Iterator<Item = &Cell<T>>> {
+        (0..self.width()).map(move |x| {
+            (0..self.height()).map(move |y| {
+                &self[Point {
+                    x: x as isize,
+                    y: y as isize,
+                }]
+            })
+        })
+    }
+
     pub fn set(&mut self, point: Point, value: T) {
         if let Some(index) = self.index(point) {
             self.cells[index].value = value
@@ -633,5 +655,127 @@ mod tests {
         assert_eq!(rotated[Point { x: 1, y: 1 }].value, 2);
         assert_eq!(rotated[Point { x: 0, y: 2 }].value, 6);
         assert_eq!(rotated[Point { x: 1, y: 2 }].value, 3);
+    }
+
+    #[test]
+    fn rows_yields_each_row_of_cells_in_order() {
+        let grid = Grid::new(
+            Size {
+                width: 3,
+                height: 2,
+            },
+            vec![1, 2, 3, 4, 5, 6],
+        );
+
+        let rows: Vec<Vec<&Cell<i32>>> = grid.rows().map(|row| row.collect()).collect();
+
+        assert_eq!(
+            rows,
+            vec![
+                vec![
+                    &Cell {
+                        point: Point { x: 0, y: 0 },
+                        value: 1,
+                    },
+                    &Cell {
+                        point: Point { x: 1, y: 0 },
+                        value: 2,
+                    },
+                    &Cell {
+                        point: Point { x: 2, y: 0 },
+                        value: 3,
+                    },
+                ],
+                vec![
+                    &Cell {
+                        point: Point { x: 0, y: 1 },
+                        value: 4,
+                    },
+                    &Cell {
+                        point: Point { x: 1, y: 1 },
+                        value: 5,
+                    },
+                    &Cell {
+                        point: Point { x: 2, y: 1 },
+                        value: 6,
+                    },
+                ],
+            ]
+        );
+    }
+
+    #[test]
+    fn rows_on_empty_grid_is_empty() {
+        let grid: Grid<i32> = Grid::new(
+            Size {
+                width: 0,
+                height: 0,
+            },
+            vec![],
+        );
+
+        assert_eq!(grid.rows().count(), 0);
+    }
+
+    #[test]
+    fn columns_yields_each_column_of_cells_in_order() {
+        let grid = Grid::new(
+            Size {
+                width: 3,
+                height: 2,
+            },
+            vec![1, 2, 3, 4, 5, 6],
+        );
+
+        let columns: Vec<Vec<&Cell<i32>>> = grid.columns().map(|column| column.collect()).collect();
+
+        assert_eq!(
+            columns,
+            vec![
+                vec![
+                    &Cell {
+                        point: Point { x: 0, y: 0 },
+                        value: 1,
+                    },
+                    &Cell {
+                        point: Point { x: 0, y: 1 },
+                        value: 4,
+                    },
+                ],
+                vec![
+                    &Cell {
+                        point: Point { x: 1, y: 0 },
+                        value: 2,
+                    },
+                    &Cell {
+                        point: Point { x: 1, y: 1 },
+                        value: 5,
+                    },
+                ],
+                vec![
+                    &Cell {
+                        point: Point { x: 2, y: 0 },
+                        value: 3,
+                    },
+                    &Cell {
+                        point: Point { x: 2, y: 1 },
+                        value: 6,
+                    },
+                ],
+            ]
+        );
+    }
+
+    #[test]
+    fn columns_on_empty_grid_is_empty() {
+        let grid: Grid<i32> = Grid::new(
+            Size {
+                width: 0,
+                height: 0,
+            },
+            vec![],
+        );
+
+        assert_eq!(grid.columns().count(), 0);
     }
 }
