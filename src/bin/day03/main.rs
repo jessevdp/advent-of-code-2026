@@ -10,20 +10,20 @@ fn part1(input: &str) -> usize {
     let grid = parse_grid(input);
 
     let mut squares = 0;
-    for cell in grid.iter().filter(|c| c.value == Tile::Tree) {
+    for (point, _) in grid.iter().filter(|&(_, &tile)| tile == Tile::Tree) {
         for size in 1.. {
-            let Some(bottom_right) = grid.get(cell.point + (Vector::DOWN + Vector::RIGHT) * size)
+            let Some(&bottom_right) = grid.get(point + (Vector::DOWN + Vector::RIGHT) * size)
             else {
                 break;
             };
 
             let corners = [
-                &grid[cell.point + Vector::RIGHT * size],
-                &grid[cell.point + Vector::DOWN * size],
+                grid[point + Vector::RIGHT * size],
+                grid[point + Vector::DOWN * size],
                 bottom_right,
             ];
 
-            if corners.iter().all(|c| c.value == Tile::Tree) {
+            if corners.into_iter().all(|tile| tile == Tile::Tree) {
                 squares += 1;
             }
         }
@@ -36,23 +36,23 @@ fn part2(input: &str) -> usize {
     let grid = parse_grid(input);
 
     let mut squares = 0;
-    for a in grid.iter().filter(|c| c.value == Tile::Tree) {
+    for (a, _) in grid.iter().filter(|&(_, &tile)| tile == Tile::Tree) {
         'dx: for dx in 1.. {
             'dy: for dy in 0.. {
                 let side = Vector { dx, dy };
 
-                let b = a.point + side;
+                let b = a + side;
                 let c = b + side.rotate_90_cw();
                 let d = c + side.rotate_90_cw().rotate_90_cw();
 
-                let [Some(b), Some(c), Some(d)] = [grid.get(b), grid.get(c), grid.get(d)] else {
+                let [Some(&b), Some(&c), Some(&d)] = [grid.get(b), grid.get(c), grid.get(d)] else {
                     if dy == 0 {
                         break 'dx;
                     }
                     break 'dy;
                 };
 
-                if [b, c, d].iter().all(|cell| cell.value == Tile::Tree) {
+                if [b, c, d].into_iter().all(|tile| tile == Tile::Tree) {
                     squares += 1;
                 }
             }

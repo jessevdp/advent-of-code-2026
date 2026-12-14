@@ -32,7 +32,7 @@ fn part1(input: &str) -> u64 {
         y: ((grid.height() - 1) / 2) as isize,
     };
 
-    grid[center].value
+    grid[center]
 }
 
 fn part2(input: &str) -> String {
@@ -73,9 +73,8 @@ fn solve_part2(input: &str, anchors: &[(Id, Point)], target: Id) -> String {
 
     let point_of = |grid: &Grid<Id>, id: Id| {
         grid.iter()
-            .find(|cell| cell.value == id)
+            .find_map(|(point, &value)| (value == id).then_some(point))
             .unwrap()
-            .point
     };
 
     for grid in orientations {
@@ -84,10 +83,7 @@ fn solve_part2(input: &str, anchors: &[(Id, Point)], target: Id) -> String {
         let grid_to_world = anchor_world_pos - anchor_grid_pos;
 
         let anchor_matches = |&(id, vector_from_anchor)| {
-            let Some(cell) = grid.get(anchor_grid_pos + vector_from_anchor) else {
-                return false;
-            };
-            cell.value == id
+            grid.get(anchor_grid_pos + vector_from_anchor) == Some(&id)
         };
 
         if others_relative_to_anchor.iter().all(anchor_matches) {
@@ -231,9 +227,9 @@ impl Wiring {
                     x: x as isize,
                     y: y as isize,
                 };
-                let top = grid[point + Vector::UP].value.unwrap();
-                let left = grid[point + Vector::LEFT].value.unwrap();
-                let top_left = grid[point + Vector::UP + Vector::LEFT].value.unwrap();
+                let top = grid[point + Vector::UP].unwrap();
+                let left = grid[point + Vector::LEFT].unwrap();
+                let top_left = grid[point + Vector::UP + Vector::LEFT].unwrap();
 
                 let value = self
                     .neighbors(top)

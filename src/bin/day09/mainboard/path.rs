@@ -14,16 +14,18 @@ impl Path {
             points: vec![start],
         };
         let mut current_point = start;
-        let Some(mut current_exit_side) = mainboard.grid[start].value.sides().map(|sides| sides[0]) else { return path; };
+        let Some(mut current_exit_side) = mainboard.grid[start].sides().map(|sides| sides[0])
+        else {
+            return path;
+        };
 
         while !path.is_loop() {
             let next = current_point + current_exit_side.vector();
 
-            let Some(cell) = mainboard.grid.get(next) else {
+            let Some(&tile) = mainboard.grid.get(next) else {
                 break;
             };
 
-            let tile = cell.value;
             let entry_side = current_exit_side.opposite();
 
             if tile == Tile::Damaged || tile.edge(entry_side) == Edge::Blocked {

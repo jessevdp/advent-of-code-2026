@@ -5,14 +5,8 @@ use crate::geometry::{Point, Size};
 
 #[derive(Debug, Clone)]
 pub struct Grid<T> {
-    cells: Vec<Cell<T>>,
+    values: Vec<T>,
     size: Size,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Cell<T> {
-    pub point: Point,
-    pub value: T,
 }
 
 impl<T> Grid<T> {
@@ -23,19 +17,7 @@ impl<T> Grid<T> {
             "value count does not match {size:?}"
         );
 
-        let cells = values
-            .into_iter()
-            .enumerate()
-            .map(|(index, value)| Cell {
-                point: Point {
-                    x: (index % size.width) as isize,
-                    y: (index / size.width) as isize,
-                },
-                value,
-            })
-            .collect();
-
-        Self { size, cells }
+        Self { size, values }
     }
 
     pub fn parse(input: &str, parse_cell: impl Fn(char) -> T) -> Self {
@@ -81,40 +63,45 @@ impl<T> Grid<T> {
         }
     }
 
-    pub fn get(&self, point: Point) -> Option<&Cell<T>> {
+    pub fn get(&self, point: Point) -> Option<&T> {
         let index = self.index(point)?;
-        Some(&self.cells[index])
+        Some(&self.values[index])
     }
 
-    pub fn iter(&self) -> std::slice::Iter<'_, Cell<T>> {
-        self.cells.iter()
+    pub fn iter(&self) -> Iter<'_, T> {
+        Iter {
+            width: self.width(),
+            inner: self.values.iter().enumerate(),
+        }
     }
 
-    pub fn rows(&self) -> impl Iterator<Item = impl Iterator<Item = &Cell<T>>> {
+    pub fn rows(&self) -> impl Iterator<Item = impl Iterator<Item = (Point, &T)>> {
         (0..self.height()).map(move |y| {
             (0..self.width()).map(move |x| {
-                &self[Point {
+                let point = Point {
                     x: x as isize,
                     y: y as isize,
-                }]
+                };
+                (point, &self[point])
             })
         })
     }
 
-    pub fn columns(&self) -> impl Iterator<Item = impl Iterator<Item = &Cell<T>>> {
+    pub fn columns(&self) -> impl Iterator<Item = impl Iterator<Item = (Point, &T)>> {
         (0..self.width()).map(move |x| {
             (0..self.height()).map(move |y| {
-                &self[Point {
+                let point = Point {
                     x: x as isize,
                     y: y as isize,
-                }]
+                };
+                (point, &self[point])
             })
         })
     }
 
     pub fn set(&mut self, point: Point, value: T) {
         if let Some(index) = self.index(point) {
-            self.cells[index].value = value
+            self.values[index] = value;
         } else {
             panic!("{point:?} out of bounds for {:?}", self.size)
         }
@@ -127,19 +114,12 @@ impl<T> Grid<T> {
         Self::new(size, vec![value; size.width * size.height])
     }
 
-    pub fn map<U>(self, mut f: impl FnMut(T) -> U) -> Grid<U> {
-        let cells = self
-            .cells
-            .into_iter()
-            .map(|cell| Cell {
-                point: cell.point,
-                value: f(cell.value),
-            })
-            .collect();
+    pub fn map<U>(self, f: impl FnMut(T) -> U) -> Grid<U> {
+        let values = self.values.into_iter().map(f).collect();
 
         Grid {
             size: self.size,
-            cells,
+            values,
         }
     }
 
@@ -174,12 +154,12 @@ impl<T> Grid<T> {
     {
         assert_eq!(
             new_size.width * new_size.height,
-            self.cells.len(),
+            self.values.len(),
             "new size {new_size:?} does not match {:?}",
             self.size
         );
 
-        let mut cells = Vec::new();
+        let mut values = Vec::new();
         let height = new_size.height as isize;
         let width = new_size.width as isize;
 
@@ -187,29 +167,43 @@ impl<T> Grid<T> {
             for x in 0..width {
                 let target = Point { x, y };
                 let source = source_for_target(target);
-                let cell = Cell {
-                    point: target,
-                    value: self[source].value.clone(),
-                };
-                cells.push(cell);
+                values.push(self[source].clone());
             }
         }
 
         Self {
             size: new_size,
-            cells,
+            values,
         }
     }
 }
 
+pub struct Iter<'a, T> {
+    width: usize,
+    inner: std::iter::Enumerate<std::slice::Iter<'a, T>>,
+}
+
+impl<'a, T> Iterator for Iter<'a, T> {
+    type Item = (Point, &'a T);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let (index, value) = self.inner.next()?;
+        let point = Point {
+            x: (index % self.width) as isize,
+            y: (index / self.width) as isize,
+        };
+        Some((point, value))
+    }
+}
+
 impl<T> Index<Point> for Grid<T> {
-    type Output = Cell<T>;
+    type Output = T;
 
     fn index(&self, point: Point) -> &Self::Output {
-        let Some(cell) = self.get(point) else {
+        let Some(value) = self.get(point) else {
             panic!("{point:?} out of bounds for {:?}", self.size)
         };
-        cell
+        value
     }
 }
 
@@ -219,12 +213,12 @@ impl<T: fmt::Display> fmt::Display for Grid<T> {
             return Ok(());
         }
 
-        for (y, row) in self.cells.chunks(self.size.width).enumerate() {
+        for (y, row) in self.values.chunks(self.size.width).enumerate() {
             if y > 0 {
                 writeln!(f)?;
             }
-            for cell in row {
-                write!(f, "{}", cell.value)?;
+            for value in row {
+                write!(f, "{value}")?;
             }
         }
 
@@ -233,8 +227,8 @@ impl<T: fmt::Display> fmt::Display for Grid<T> {
 }
 
 impl<'a, T> IntoIterator for &'a Grid<T> {
-    type Item = &'a Cell<T>;
-    type IntoIter = std::slice::Iter<'a, Cell<T>>;
+    type Item = (Point, &'a T);
+    type IntoIter = Iter<'a, T>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
@@ -283,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn get_returns_cell_at_point() {
+    fn get_returns_value_at_point() {
         let grid = Grid::new(
             Size {
                 width: 3,
@@ -292,34 +286,10 @@ mod tests {
             vec![0, 1, 2, 3, 4, 5],
         );
 
-        assert_eq!(
-            grid.get(Point { x: 0, y: 0 }),
-            Some(&Cell {
-                point: Point { x: 0, y: 0 },
-                value: 0,
-            })
-        );
-        assert_eq!(
-            grid.get(Point { x: 2, y: 0 }),
-            Some(&Cell {
-                point: Point { x: 2, y: 0 },
-                value: 2,
-            })
-        );
-        assert_eq!(
-            grid.get(Point { x: 0, y: 1 }),
-            Some(&Cell {
-                point: Point { x: 0, y: 1 },
-                value: 3,
-            })
-        );
-        assert_eq!(
-            grid.get(Point { x: 2, y: 1 }),
-            Some(&Cell {
-                point: Point { x: 2, y: 1 },
-                value: 5,
-            })
-        );
+        assert_eq!(grid.get(Point { x: 0, y: 0 }), Some(&0));
+        assert_eq!(grid.get(Point { x: 2, y: 0 }), Some(&2));
+        assert_eq!(grid.get(Point { x: 0, y: 1 }), Some(&3));
+        assert_eq!(grid.get(Point { x: 2, y: 1 }), Some(&5));
     }
 
     #[test]
@@ -339,7 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn index_returns_cell_at_point() {
+    fn index_returns_value_at_point() {
         let grid = Grid::new(
             Size {
                 width: 2,
@@ -348,34 +318,10 @@ mod tests {
             vec![0, 1, 2, 3],
         );
 
-        assert_eq!(
-            grid[Point { x: 0, y: 0 }],
-            Cell {
-                point: Point { x: 0, y: 0 },
-                value: 0,
-            }
-        );
-        assert_eq!(
-            grid[Point { x: 1, y: 0 }],
-            Cell {
-                point: Point { x: 1, y: 0 },
-                value: 1,
-            }
-        );
-        assert_eq!(
-            grid[Point { x: 0, y: 1 }],
-            Cell {
-                point: Point { x: 0, y: 1 },
-                value: 2,
-            }
-        );
-        assert_eq!(
-            grid[Point { x: 1, y: 1 }],
-            Cell {
-                point: Point { x: 1, y: 1 },
-                value: 3,
-            }
-        );
+        assert_eq!(grid[Point { x: 0, y: 0 }], 0);
+        assert_eq!(grid[Point { x: 1, y: 0 }], 1);
+        assert_eq!(grid[Point { x: 0, y: 1 }], 2);
+        assert_eq!(grid[Point { x: 1, y: 1 }], 3);
     }
 
     #[test]
@@ -395,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn iter_yields_all_cells_in_order() {
+    fn iter_yields_all_points_and_values_in_order() {
         let grid = Grid::new(
             Size {
                 width: 2,
@@ -404,27 +350,15 @@ mod tests {
             vec![0, 1, 2, 3],
         );
 
-        let cells: Vec<&Cell<i32>> = grid.iter().collect();
+        let entries: Vec<(Point, &i32)> = grid.iter().collect();
 
         assert_eq!(
-            cells,
+            entries,
             vec![
-                &Cell {
-                    point: Point { x: 0, y: 0 },
-                    value: 0,
-                },
-                &Cell {
-                    point: Point { x: 1, y: 0 },
-                    value: 1,
-                },
-                &Cell {
-                    point: Point { x: 0, y: 1 },
-                    value: 2,
-                },
-                &Cell {
-                    point: Point { x: 1, y: 1 },
-                    value: 3,
-                },
+                (Point { x: 0, y: 0 }, &0),
+                (Point { x: 1, y: 0 }, &1),
+                (Point { x: 0, y: 1 }, &2),
+                (Point { x: 1, y: 1 }, &3),
             ]
         );
     }
@@ -440,8 +374,8 @@ mod tests {
         );
 
         let mut values = Vec::new();
-        for cell in &grid {
-            values.push(cell.value);
+        for (_, value) in &grid {
+            values.push(*value);
         }
 
         assert_eq!(values, vec![0, 1, 2, 3]);
@@ -460,12 +394,12 @@ mod tests {
                 height: 2,
             }
         );
-        assert_eq!(grid[Point { x: 0, y: 0 }].value, 'a');
-        assert_eq!(grid[Point { x: 1, y: 0 }].value, 'b');
-        assert_eq!(grid[Point { x: 2, y: 0 }].value, 'c');
-        assert_eq!(grid[Point { x: 0, y: 1 }].value, 'd');
-        assert_eq!(grid[Point { x: 1, y: 1 }].value, 'e');
-        assert_eq!(grid[Point { x: 2, y: 1 }].value, 'f');
+        assert_eq!(grid[Point { x: 0, y: 0 }], 'a');
+        assert_eq!(grid[Point { x: 1, y: 0 }], 'b');
+        assert_eq!(grid[Point { x: 2, y: 0 }], 'c');
+        assert_eq!(grid[Point { x: 0, y: 1 }], 'd');
+        assert_eq!(grid[Point { x: 1, y: 1 }], 'e');
+        assert_eq!(grid[Point { x: 2, y: 1 }], 'f');
     }
 
     #[test]
@@ -480,8 +414,8 @@ mod tests {
                 height: 2,
             }
         );
-        assert_eq!(grid[Point { x: 0, y: 0 }].value, 'a');
-        assert_eq!(grid[Point { x: 1, y: 1 }].value, 'd');
+        assert_eq!(grid[Point { x: 0, y: 0 }], 'a');
+        assert_eq!(grid[Point { x: 1, y: 1 }], 'd');
     }
 
     #[test]
@@ -505,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn set_updates_cell_value_at_point() {
+    fn set_updates_value_at_point() {
         let mut grid = Grid::new(
             Size {
                 width: 2,
@@ -516,14 +450,8 @@ mod tests {
 
         grid.set(Point { x: 1, y: 0 }, 99);
 
-        assert_eq!(
-            grid[Point { x: 1, y: 0 }],
-            Cell {
-                point: Point { x: 1, y: 0 },
-                value: 99,
-            }
-        );
-        assert_eq!(grid[Point { x: 0, y: 0 }].value, 0);
+        assert_eq!(grid[Point { x: 1, y: 0 }], 99);
+        assert_eq!(grid[Point { x: 0, y: 0 }], 0);
     }
 
     #[test]
@@ -559,11 +487,11 @@ mod tests {
                 height: 3,
             }
         );
-        assert!(grid.iter().all(|cell| cell.value == 7));
+        assert!(grid.iter().all(|(_, &value)| value == 7));
     }
 
     #[test]
-    fn map_transforms_all_values_and_preserves_points() {
+    fn map_transforms_all_values_and_preserves_size() {
         let grid = Grid::new(
             Size {
                 width: 2,
@@ -581,20 +509,8 @@ mod tests {
                 height: 2,
             }
         );
-        assert_eq!(
-            doubled[Point { x: 0, y: 0 }],
-            Cell {
-                point: Point { x: 0, y: 0 },
-                value: 2,
-            }
-        );
-        assert_eq!(
-            doubled[Point { x: 1, y: 1 }],
-            Cell {
-                point: Point { x: 1, y: 1 },
-                value: 8,
-            }
-        );
+        assert_eq!(doubled[Point { x: 0, y: 0 }], 2);
+        assert_eq!(doubled[Point { x: 1, y: 1 }], 8);
     }
 
     #[test]
@@ -616,12 +532,12 @@ mod tests {
                 height: 2,
             }
         );
-        assert_eq!(flipped[Point { x: 0, y: 0 }].value, 3);
-        assert_eq!(flipped[Point { x: 1, y: 0 }].value, 2);
-        assert_eq!(flipped[Point { x: 2, y: 0 }].value, 1);
-        assert_eq!(flipped[Point { x: 0, y: 1 }].value, 6);
-        assert_eq!(flipped[Point { x: 1, y: 1 }].value, 5);
-        assert_eq!(flipped[Point { x: 2, y: 1 }].value, 4);
+        assert_eq!(flipped[Point { x: 0, y: 0 }], 3);
+        assert_eq!(flipped[Point { x: 1, y: 0 }], 2);
+        assert_eq!(flipped[Point { x: 2, y: 0 }], 1);
+        assert_eq!(flipped[Point { x: 0, y: 1 }], 6);
+        assert_eq!(flipped[Point { x: 1, y: 1 }], 5);
+        assert_eq!(flipped[Point { x: 2, y: 1 }], 4);
     }
 
     #[test]
@@ -643,16 +559,16 @@ mod tests {
                 height: 3,
             }
         );
-        assert_eq!(rotated[Point { x: 0, y: 0 }].value, 4);
-        assert_eq!(rotated[Point { x: 1, y: 0 }].value, 1);
-        assert_eq!(rotated[Point { x: 0, y: 1 }].value, 5);
-        assert_eq!(rotated[Point { x: 1, y: 1 }].value, 2);
-        assert_eq!(rotated[Point { x: 0, y: 2 }].value, 6);
-        assert_eq!(rotated[Point { x: 1, y: 2 }].value, 3);
+        assert_eq!(rotated[Point { x: 0, y: 0 }], 4);
+        assert_eq!(rotated[Point { x: 1, y: 0 }], 1);
+        assert_eq!(rotated[Point { x: 0, y: 1 }], 5);
+        assert_eq!(rotated[Point { x: 1, y: 1 }], 2);
+        assert_eq!(rotated[Point { x: 0, y: 2 }], 6);
+        assert_eq!(rotated[Point { x: 1, y: 2 }], 3);
     }
 
     #[test]
-    fn rows_yields_each_row_of_cells_in_order() {
+    fn rows_yields_each_row_in_order() {
         let grid = Grid::new(
             Size {
                 width: 3,
@@ -661,38 +577,20 @@ mod tests {
             vec![1, 2, 3, 4, 5, 6],
         );
 
-        let rows: Vec<Vec<&Cell<i32>>> = grid.rows().map(|row| row.collect()).collect();
+        let rows: Vec<Vec<(Point, &i32)>> = grid.rows().map(|row| row.collect()).collect();
 
         assert_eq!(
             rows,
             vec![
                 vec![
-                    &Cell {
-                        point: Point { x: 0, y: 0 },
-                        value: 1,
-                    },
-                    &Cell {
-                        point: Point { x: 1, y: 0 },
-                        value: 2,
-                    },
-                    &Cell {
-                        point: Point { x: 2, y: 0 },
-                        value: 3,
-                    },
+                    (Point { x: 0, y: 0 }, &1),
+                    (Point { x: 1, y: 0 }, &2),
+                    (Point { x: 2, y: 0 }, &3),
                 ],
                 vec![
-                    &Cell {
-                        point: Point { x: 0, y: 1 },
-                        value: 4,
-                    },
-                    &Cell {
-                        point: Point { x: 1, y: 1 },
-                        value: 5,
-                    },
-                    &Cell {
-                        point: Point { x: 2, y: 1 },
-                        value: 6,
-                    },
+                    (Point { x: 0, y: 1 }, &4),
+                    (Point { x: 1, y: 1 }, &5),
+                    (Point { x: 2, y: 1 }, &6),
                 ],
             ]
         );
@@ -712,7 +610,7 @@ mod tests {
     }
 
     #[test]
-    fn columns_yields_each_column_of_cells_in_order() {
+    fn columns_yields_each_column_in_order() {
         let grid = Grid::new(
             Size {
                 width: 3,
@@ -721,41 +619,15 @@ mod tests {
             vec![1, 2, 3, 4, 5, 6],
         );
 
-        let columns: Vec<Vec<&Cell<i32>>> = grid.columns().map(|column| column.collect()).collect();
+        let columns: Vec<Vec<(Point, &i32)>> =
+            grid.columns().map(|column| column.collect()).collect();
 
         assert_eq!(
             columns,
             vec![
-                vec![
-                    &Cell {
-                        point: Point { x: 0, y: 0 },
-                        value: 1,
-                    },
-                    &Cell {
-                        point: Point { x: 0, y: 1 },
-                        value: 4,
-                    },
-                ],
-                vec![
-                    &Cell {
-                        point: Point { x: 1, y: 0 },
-                        value: 2,
-                    },
-                    &Cell {
-                        point: Point { x: 1, y: 1 },
-                        value: 5,
-                    },
-                ],
-                vec![
-                    &Cell {
-                        point: Point { x: 2, y: 0 },
-                        value: 3,
-                    },
-                    &Cell {
-                        point: Point { x: 2, y: 1 },
-                        value: 6,
-                    },
-                ],
+                vec![(Point { x: 0, y: 0 }, &1), (Point { x: 0, y: 1 }, &4)],
+                vec![(Point { x: 1, y: 0 }, &2), (Point { x: 1, y: 1 }, &5)],
+                vec![(Point { x: 2, y: 0 }, &3), (Point { x: 2, y: 1 }, &6)],
             ]
         );
     }

@@ -7,7 +7,7 @@ use std::fmt;
 use std::iter::once;
 
 use aoc::geometry::{Point, Vector};
-use aoc::grid::{Cell, Grid};
+use aoc::grid::Grid;
 use edge::{Edge, Edges};
 use path::Path;
 use side::Side;
@@ -24,7 +24,7 @@ impl Mainboard {
         let grid = Grid::parse(input, Tile::parse);
         let trace_capacity = grid
             .iter()
-            .filter(|cell| cell.value != Tile::Obstruction)
+            .filter(|&(_, &tile)| tile != Tile::Obstruction)
             .count();
         Self {
             grid,
@@ -34,11 +34,11 @@ impl Mainboard {
 
     pub fn print_time(&self) -> usize {
         let mut total = 0;
-        for cell in self.grid.iter() {
-            let x = cell.point.x as usize;
-            let y = cell.point.y as usize;
+        for (point, tile) in self.grid.iter() {
+            let x = point.x as usize;
+            let y = point.y as usize;
             let factor = 1 + y + (x * 1000);
-            total += cell.value.print_time() * factor;
+            total += tile.print_time() * factor;
         }
         total
     }
@@ -54,7 +54,7 @@ impl Mainboard {
             let mut changed = false;
 
             for point in self.damaged_points() {
-                if self.grid[point].value != Tile::Damaged {
+                if self.grid[point] != Tile::Damaged {
                     continue;
                 }
 
@@ -104,7 +104,7 @@ impl Mainboard {
         let mut changed = Vec::new();
 
         while let Some(point) = queue.pop() {
-            if self.grid[point].value != Tile::Damaged {
+            if self.grid[point] != Tile::Damaged {
                 continue;
             }
 
@@ -125,16 +125,14 @@ impl Mainboard {
     fn damaged_points(&self) -> Vec<Point> {
         self.grid
             .iter()
-            .filter(|c| c.value == Tile::Damaged)
-            .map(|c| c.point)
+            .filter_map(|(point, &tile)| (tile == Tile::Damaged).then_some(point))
             .collect()
     }
 
     fn damaged_neighbors(&self, point: Point) -> Vec<Point> {
         self.neighbors(point)
             .into_iter()
-            .filter(|c| c.value == Tile::Damaged)
-            .map(|c| c.point)
+            .filter_map(|(point, tile)| (tile == Tile::Damaged).then_some(point))
             .collect()
     }
 
@@ -143,26 +141,29 @@ impl Mainboard {
             top: self
                 .grid
                 .get(point + Vector::UP)
-                .map_or(Edge::Blocked, |c| c.value.edge(Side::Bottom)),
+                .map_or(Edge::Blocked, |tile| tile.edge(Side::Bottom)),
             bottom: self
                 .grid
                 .get(point + Vector::DOWN)
-                .map_or(Edge::Blocked, |c| c.value.edge(Side::Top)),
+                .map_or(Edge::Blocked, |tile| tile.edge(Side::Top)),
             left: self
                 .grid
                 .get(point + Vector::LEFT)
-                .map_or(Edge::Blocked, |c| c.value.edge(Side::Right)),
+                .map_or(Edge::Blocked, |tile| tile.edge(Side::Right)),
             right: self
                 .grid
                 .get(point + Vector::RIGHT)
-                .map_or(Edge::Blocked, |c| c.value.edge(Side::Left)),
+                .map_or(Edge::Blocked, |tile| tile.edge(Side::Left)),
         }
     }
 
-    fn neighbors(&self, point: Point) -> Vec<Cell<Tile>> {
+    fn neighbors(&self, point: Point) -> Vec<(Point, Tile)> {
         [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
             .into_iter()
-            .filter_map(|dir| self.grid.get(point + dir).copied())
+            .filter_map(|dir| {
+                let neighbor = point + dir;
+                self.grid.get(neighbor).map(|&tile| (neighbor, tile))
+            })
             .collect()
     }
 }
@@ -184,9 +185,9 @@ mod tests {
 
         assert_eq!(board.grid.width(), 3);
         assert_eq!(board.grid.height(), 3);
-        assert_eq!(board.grid[Point { x: 0, y: 0 }].value, Tile::BottomRight);
-        assert_eq!(board.grid[Point { x: 1, y: 1 }].value, Tile::Obstruction);
-        assert_eq!(board.grid[Point { x: 2, y: 2 }].value, Tile::TopLeft);
+        assert_eq!(board.grid[Point { x: 0, y: 0 }], Tile::BottomRight);
+        assert_eq!(board.grid[Point { x: 1, y: 1 }], Tile::Obstruction);
+        assert_eq!(board.grid[Point { x: 2, y: 2 }], Tile::TopLeft);
     }
 
     #[test]
@@ -218,12 +219,8 @@ L-J#LJ",
 
         board.repair_deducible();
 
-        for cell in expected.grid.iter() {
-            assert_eq!(
-                board.grid[cell.point].value, cell.value,
-                "mismatch at {:?}",
-                cell.point
-            );
+        for (point, &tile) in expected.grid.iter() {
+            assert_eq!(board.grid[point], tile, "mismatch at {:?}", point);
         }
     }
 }
