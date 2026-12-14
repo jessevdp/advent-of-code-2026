@@ -1,18 +1,12 @@
 use std::fmt;
 use std::ops::Index;
 
-use crate::geometry::Point;
+use crate::geometry::{Point, Size};
 
 #[derive(Debug, Clone)]
 pub struct Grid<T> {
     cells: Vec<Cell<T>>,
     size: Size,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Size {
-    pub width: usize,
-    pub height: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

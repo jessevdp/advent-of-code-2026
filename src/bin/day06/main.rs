@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use aoc::geometry::{Point, Vector};
-use aoc::grid::{Grid, Size};
+use aoc::geometry::{Point, Size, Vector};
+use aoc::grid::Grid;
 
 use aoc::runner;
 

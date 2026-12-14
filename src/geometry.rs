@@ -12,6 +12,12 @@ pub struct Vector {
     pub dy: isize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Size {
+    pub width: usize,
+    pub height: usize,
+}
+
 impl Vector {
     pub const UP: Self = Self { dx: 0, dy: -1 };
     pub const DOWN: Self = Self { dx: 0, dy: 1 };
