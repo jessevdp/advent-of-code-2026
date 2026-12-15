@@ -1,4 +1,5 @@
 use aoc::geometry::Point;
+use aoc::grid::GridView;
 
 use super::Mainboard;
 use super::edge::Edge;

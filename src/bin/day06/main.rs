@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use aoc::geometry::{Point, Size, Vector};
-use aoc::grid::Grid;
+use aoc::grid::{Grid, GridView};
 
 use aoc::runner;
 
@@ -82,9 +82,8 @@ fn solve_part2(input: &str, anchors: &[(Id, Point)], target: Id) -> String {
 
         let grid_to_world = anchor_world_pos - anchor_grid_pos;
 
-        let anchor_matches = |&(id, vector_from_anchor)| {
-            grid.get(anchor_grid_pos + vector_from_anchor) == Some(&id)
-        };
+        let anchor_matches =
+            |&(id, vector_from_anchor)| grid.get(anchor_grid_pos + vector_from_anchor) == Some(&id);
 
         if others_relative_to_anchor.iter().all(anchor_matches) {
             let target_grid_pos = point_of(&grid, target);

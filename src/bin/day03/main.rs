@@ -1,5 +1,5 @@
 use aoc::geometry::Vector;
-use aoc::grid::Grid;
+use aoc::grid::{Grid, GridView};
 use aoc::runner;
 
 fn main() {

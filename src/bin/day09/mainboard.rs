@@ -7,7 +7,7 @@ use std::fmt;
 use std::iter::once;
 
 use aoc::geometry::{Point, Vector};
-use aoc::grid::Grid;
+use aoc::grid::{Grid, GridView};
 use edge::{Edge, Edges};
 use path::Path;
 use side::Side;

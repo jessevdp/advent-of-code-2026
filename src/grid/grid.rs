@@ -3,6 +3,8 @@ use std::ops::Index;
 
 use crate::geometry::{Point, Size};
 
+use super::GridView;
+
 #[derive(Debug, Clone)]
 pub struct Grid<T> {
     values: Vec<T>,
@@ -40,18 +42,6 @@ impl<T> Grid<T> {
         Self::new(Size { height, width }, values)
     }
 
-    pub fn size(&self) -> Size {
-        self.size
-    }
-
-    pub fn width(&self) -> usize {
-        self.size.width
-    }
-
-    pub fn height(&self) -> usize {
-        self.size.height
-    }
-
     fn index(&self, point: Point) -> Option<usize> {
         let x = usize::try_from(point.x).ok()?;
         let y = usize::try_from(point.y).ok()?;
@@ -61,42 +51,6 @@ impl<T> Grid<T> {
         } else {
             None
         }
-    }
-
-    pub fn get(&self, point: Point) -> Option<&T> {
-        let index = self.index(point)?;
-        Some(&self.values[index])
-    }
-
-    pub fn iter(&self) -> Iter<'_, T> {
-        Iter {
-            width: self.width(),
-            inner: self.values.iter().enumerate(),
-        }
-    }
-
-    pub fn rows(&self) -> impl Iterator<Item = impl Iterator<Item = (Point, &T)>> {
-        (0..self.height()).map(move |y| {
-            (0..self.width()).map(move |x| {
-                let point = Point {
-                    x: x as isize,
-                    y: y as isize,
-                };
-                (point, &self[point])
-            })
-        })
-    }
-
-    pub fn columns(&self) -> impl Iterator<Item = impl Iterator<Item = (Point, &T)>> {
-        (0..self.width()).map(move |x| {
-            (0..self.height()).map(move |y| {
-                let point = Point {
-                    x: x as isize,
-                    y: y as isize,
-                };
-                (point, &self[point])
-            })
-        })
     }
 
     pub fn set(&mut self, point: Point, value: T) {
@@ -178,6 +132,19 @@ impl<T> Grid<T> {
     }
 }
 
+impl<T> GridView for Grid<T> {
+    type Item = T;
+
+    fn size(&self) -> Size {
+        self.size
+    }
+
+    fn get(&self, point: Point) -> Option<&T> {
+        let index = self.index(point)?;
+        Some(&self.values[index])
+    }
+}
+
 pub struct Iter<'a, T> {
     width: usize,
     inner: std::iter::Enumerate<std::slice::Iter<'a, T>>,
@@ -231,7 +198,10 @@ impl<'a, T> IntoIterator for &'a Grid<T> {
     type IntoIter = Iter<'a, T>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.iter()
+        Iter {
+            width: self.width(),
+            inner: self.values.iter().enumerate(),
+        }
     }
 }
 
@@ -260,20 +230,6 @@ mod tests {
         let grid = Grid::new(size, vec![0; 6]);
 
         assert_eq!(grid.size(), size);
-    }
-
-    #[test]
-    fn width_and_height_return_dimensions() {
-        let grid = Grid::new(
-            Size {
-                width: 2,
-                height: 3,
-            },
-            vec![0; 6],
-        );
-
-        assert_eq!(grid.width(), 2);
-        assert_eq!(grid.height(), 3);
     }
 
     #[test]
@@ -338,29 +294,6 @@ mod tests {
         );
 
         let _ = grid[Point { x: 2, y: 0 }];
-    }
-
-    #[test]
-    fn iter_yields_all_points_and_values_in_order() {
-        let grid = Grid::new(
-            Size {
-                width: 2,
-                height: 2,
-            },
-            vec![0, 1, 2, 3],
-        );
-
-        let entries: Vec<(Point, &i32)> = grid.iter().collect();
-
-        assert_eq!(
-            entries,
-            vec![
-                (Point { x: 0, y: 0 }, &0),
-                (Point { x: 1, y: 0 }, &1),
-                (Point { x: 0, y: 1 }, &2),
-                (Point { x: 1, y: 1 }, &3),
-            ]
-        );
     }
 
     #[test]
@@ -565,83 +498,5 @@ mod tests {
         assert_eq!(rotated[Point { x: 1, y: 1 }], 2);
         assert_eq!(rotated[Point { x: 0, y: 2 }], 6);
         assert_eq!(rotated[Point { x: 1, y: 2 }], 3);
-    }
-
-    #[test]
-    fn rows_yields_each_row_in_order() {
-        let grid = Grid::new(
-            Size {
-                width: 3,
-                height: 2,
-            },
-            vec![1, 2, 3, 4, 5, 6],
-        );
-
-        let rows: Vec<Vec<(Point, &i32)>> = grid.rows().map(|row| row.collect()).collect();
-
-        assert_eq!(
-            rows,
-            vec![
-                vec![
-                    (Point { x: 0, y: 0 }, &1),
-                    (Point { x: 1, y: 0 }, &2),
-                    (Point { x: 2, y: 0 }, &3),
-                ],
-                vec![
-                    (Point { x: 0, y: 1 }, &4),
-                    (Point { x: 1, y: 1 }, &5),
-                    (Point { x: 2, y: 1 }, &6),
-                ],
-            ]
-        );
-    }
-
-    #[test]
-    fn rows_on_empty_grid_is_empty() {
-        let grid: Grid<i32> = Grid::new(
-            Size {
-                width: 0,
-                height: 0,
-            },
-            vec![],
-        );
-
-        assert_eq!(grid.rows().count(), 0);
-    }
-
-    #[test]
-    fn columns_yields_each_column_in_order() {
-        let grid = Grid::new(
-            Size {
-                width: 3,
-                height: 2,
-            },
-            vec![1, 2, 3, 4, 5, 6],
-        );
-
-        let columns: Vec<Vec<(Point, &i32)>> =
-            grid.columns().map(|column| column.collect()).collect();
-
-        assert_eq!(
-            columns,
-            vec![
-                vec![(Point { x: 0, y: 0 }, &1), (Point { x: 0, y: 1 }, &4)],
-                vec![(Point { x: 1, y: 0 }, &2), (Point { x: 1, y: 1 }, &5)],
-                vec![(Point { x: 2, y: 0 }, &3), (Point { x: 2, y: 1 }, &6)],
-            ]
-        );
-    }
-
-    #[test]
-    fn columns_on_empty_grid_is_empty() {
-        let grid: Grid<i32> = Grid::new(
-            Size {
-                width: 0,
-                height: 0,
-            },
-            vec![],
-        );
-
-        assert_eq!(grid.columns().count(), 0);
     }
 }
