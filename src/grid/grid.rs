@@ -1,9 +1,9 @@
 use std::fmt;
 use std::ops::Index;
 
-use crate::geometry::{Point, Size};
+use crate::geometry::{Point, Rect, Size};
 
-use super::GridView;
+use super::{GridSlice, GridView};
 
 #[derive(Debug, Clone)]
 pub struct Grid<T> {
@@ -59,6 +59,23 @@ impl<T> Grid<T> {
         } else {
             panic!("{point:?} out of bounds for {:?}", self.size)
         }
+    }
+
+    pub fn slice(&self, rect: Rect) -> GridSlice<'_, T> {
+        let x_range = rect.x_range();
+        let y_range = rect.y_range();
+        assert!(
+            x_range.start >= 0 && y_range.start >= 0,
+            "slice origin {:?} must be non-negative",
+            rect.origin()
+        );
+        assert!(
+            x_range.end <= self.width() as isize && y_range.end <= self.height() as isize,
+            "slice {rect:?} out of bounds for {:?}",
+            self.size
+        );
+
+        GridSlice { grid: self, rect }
     }
 
     pub fn filled(size: Size, value: T) -> Self
