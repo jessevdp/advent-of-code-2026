@@ -167,10 +167,8 @@ impl<T> Index<Point> for Grid<T> {
     type Output = T;
 
     fn index(&self, point: Point) -> &Self::Output {
-        let Some(value) = self.get(point) else {
-            panic!("{point:?} out of bounds for {:?}", self.size)
-        };
-        value
+        self.get(point)
+            .unwrap_or_else(|| panic!("{point:?} out of bounds for {:?}", self.size))
     }
 }
 
