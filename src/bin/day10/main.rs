@@ -27,40 +27,42 @@ pub fn part1(input: &str) -> usize {
     instruction_counts.into_iter().product()
 }
 
+fn solve_part2_region(region: &Region) -> (usize, usize) {
+    let distances_to_shelters = region.distances_to_shelters();
+    let start: Vec<_> = region.robots().to_vec();
+    let mut expanded = 0;
+
+    let path = aoc::pathfinding::shortest_path_with_heuristic(
+        start,
+        |robots| {
+            expanded += 1;
+            [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
+                .map(|direction| {
+                    let positions = region.broadcast(robots, direction)?;
+                    Some((positions, 1))
+                })
+                .into_iter()
+                .flatten()
+        },
+        |robots| {
+            robots
+                .iter()
+                .map(|&point| distances_to_shelters[point].unwrap())
+                .max()
+                .unwrap()
+        },
+        |robots| region.all_in_shelters(robots),
+    )
+    .unwrap();
+
+    (path.cost(), expanded)
+}
+
 pub fn part2(input: &str) -> usize {
-    let regions = Region::parse_all(input);
-    let mut instruction_counts = Vec::<usize>::new();
-
-    for region in regions {
-        let distances_to_shelters = region.distances_to_shelters();
-        let start: Vec<_> = region.robots().to_vec();
-
-        let path = aoc::pathfinding::shortest_path_with_heuristic(
-            start,
-            |robots| {
-                [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
-                    .map(|direction| {
-                        let positions = region.broadcast(robots, direction)?;
-                        Some((positions, 1))
-                    })
-                    .into_iter()
-                    .flatten()
-            },
-            |robots| {
-                robots
-                    .iter()
-                    .map(|&point| distances_to_shelters[point].unwrap())
-                    .max()
-                    .unwrap()
-            },
-            |robots| region.all_in_shelters(robots),
-        )
-        .unwrap();
-
-        instruction_counts.push(path.cost())
-    }
-
-    instruction_counts.into_iter().product()
+    Region::parse_all(input)
+        .iter()
+        .map(|region| solve_part2_region(region).0)
+        .product()
 }
 
 #[cfg(test)]
@@ -136,5 +138,38 @@ mod tests {
     fn part2_matches_example() {
         let example = format!("{REGION_1}\n\n{REGION_2}\n\n{REGION_3}");
         assert_eq!(part2(&example), 11424);
+    }
+
+    #[test]
+    #[ignore]
+    fn part2_stats() {
+        let input = aoc::input::read(10);
+        let regions = Region::parse_all(&input);
+        let mut total_expanded = 0;
+        let mut product = 1;
+        let total_start = std::time::Instant::now();
+
+        for (i, region) in regions.iter().enumerate() {
+            let start = std::time::Instant::now();
+            let (cost, expanded) = solve_part2_region(region);
+            let elapsed = start.elapsed();
+
+            println!(
+                "Region {} ({:2} robots): cost={:3}, expanded={:7}, time={:>9.2?}",
+                i + 1,
+                region.robots().len(),
+                cost,
+                expanded,
+                elapsed
+            );
+            total_expanded += expanded;
+            product *= cost;
+        }
+
+        println!(
+            "Total: product={product}, expanded={total_expanded}, time={:.2?}",
+            total_start.elapsed()
+        );
+        assert_eq!(product, 1345225728);
     }
 }
