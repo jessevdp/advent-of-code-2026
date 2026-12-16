@@ -8,3 +8,10 @@ name = "aoc"
 
 [dependencies]
 regex = "1.13.2"
+
+[dev-dependencies]
+divan = "0.1.21"
+
+[[bench]]
+name = "day10"
+harness = false

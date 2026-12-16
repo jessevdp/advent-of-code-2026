@@ -9,7 +9,7 @@ fn main() {
     runner::run(10, part1, part2);
 }
 
-fn part1(input: &str) -> usize {
+pub fn part1(input: &str) -> usize {
     let regions = Region::parse_all(input);
     let mut instruction_counts = Vec::<usize>::new();
 
@@ -27,7 +27,7 @@ fn part1(input: &str) -> usize {
     instruction_counts.into_iter().product()
 }
 
-fn part2(input: &str) -> usize {
+pub fn part2(input: &str) -> usize {
     let regions = Region::parse_all(input);
     let mut instruction_counts = Vec::<usize>::new();
 
