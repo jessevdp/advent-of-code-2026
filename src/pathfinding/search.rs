@@ -1,7 +1,9 @@
 use std::borrow::Borrow;
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 use std::hash::{Hash, Hasher};
+
+use rustc_hash::FxHashMap;
 
 use super::Path;
 
@@ -15,7 +17,8 @@ where
     IN: IntoIterator<Item = (N, usize)>,
 {
     let start_path = Path::from_start(start);
-    let mut best_costs = HashMap::from([(PathKey(start_path.clone()), 0)]);
+    let mut best_costs = FxHashMap::default();
+    best_costs.insert(PathKey(start_path.clone()), 0);
     let mut open = BinaryHeap::from([Entry {
         estimated_total: heuristic(start_path.end()),
         path: start_path,
