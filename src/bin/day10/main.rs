@@ -39,12 +39,12 @@ pub fn part2(input: &str) -> usize {
             start,
             |robots| {
                 [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
-                    .into_iter()
-                    .filter_map(|direction| {
+                    .map(|direction| {
                         let positions = region.broadcast(robots, direction)?;
                         Some((positions, 1))
                     })
-                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .flatten()
             },
             |robots| {
                 robots
