@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use aoc::geometry::{Point, Vector};
 use aoc::grid::{Grid, GridView};
 
@@ -92,8 +90,8 @@ impl Region {
             .all(|&point| self.grid.get(point) == Some(&Tile::Shelter))
     }
 
-    pub fn distances_to_shelters(&self) -> HashMap<Point, usize> {
-        let mut distances = HashMap::<Point, usize>::new();
+    pub fn distances_to_shelters(&self) -> Grid<Option<usize>> {
+        let mut distances = Grid::filled(self.grid.size(), None);
 
         for shelter in self.shelters() {
             let paths_to_shelter = aoc::pathfinding::reachable(shelter, |&point| {
@@ -101,7 +99,7 @@ impl Region {
             });
 
             for path in paths_to_shelter {
-                distances.insert(*path.end(), path.cost());
+                distances.set(*path.end(), Some(path.cost()));
             }
         }
 
@@ -261,16 +259,16 @@ mod tests {
 
         let distances = region.distances_to_shelters();
 
-        assert_eq!(distances.get(&Point { x: 1, y: 2 }), Some(&0));
-        assert_eq!(distances.get(&Point { x: 1, y: 1 }), Some(&1));
-        assert_eq!(distances.get(&Point { x: 2, y: 2 }), Some(&1));
-        assert_eq!(distances.get(&Point { x: 2, y: 1 }), Some(&2));
+        assert_eq!(distances[Point { x: 1, y: 2 }], Some(0));
+        assert_eq!(distances[Point { x: 1, y: 1 }], Some(1));
+        assert_eq!(distances[Point { x: 2, y: 2 }], Some(1));
+        assert_eq!(distances[Point { x: 2, y: 1 }], Some(2));
 
-        assert_eq!(distances.get(&Point { x: 5, y: 2 }), Some(&0));
-        assert_eq!(distances.get(&Point { x: 5, y: 1 }), Some(&1));
-        assert_eq!(distances.get(&Point { x: 4, y: 2 }), Some(&1));
-        assert_eq!(distances.get(&Point { x: 4, y: 1 }), Some(&2));
+        assert_eq!(distances[Point { x: 5, y: 2 }], Some(0));
+        assert_eq!(distances[Point { x: 5, y: 1 }], Some(1));
+        assert_eq!(distances[Point { x: 4, y: 2 }], Some(1));
+        assert_eq!(distances[Point { x: 4, y: 1 }], Some(2));
 
-        assert_eq!(distances.get(&Point { x: 3, y: 1 }), None);
+        assert_eq!(distances[Point { x: 3, y: 1 }], None);
     }
 }

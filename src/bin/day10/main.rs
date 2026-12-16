@@ -19,7 +19,7 @@ pub fn part1(input: &str) -> usize {
             region
                 .robots()
                 .iter()
-                .map(|robot_point| distances_to_shelters[robot_point])
+                .map(|&robot_point| distances_to_shelters[robot_point].unwrap())
                 .sum(),
         );
     }
@@ -49,7 +49,7 @@ pub fn part2(input: &str) -> usize {
             |robots| {
                 robots
                     .iter()
-                    .map(|point| distances_to_shelters[point])
+                    .map(|&point| distances_to_shelters[point].unwrap())
                     .max()
                     .unwrap()
             },
