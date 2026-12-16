@@ -75,3 +75,35 @@ The longest distance from any robot to its shelter becomes the heuristic for the
 
 Those precomputed distances also solve Part 1: just sum the distance for each robot's starting position. It might do slightly more work than single-target A\*, though on these maze-like grids that's probably negligible. That lets me drop the subgrids from Day 10 and replace the messy Part 1 code with a proper `Region` (a `Grid` of `Tile`s plus the robot positions) for both parts.
 
+### Performance
+
+That exact-distance heuristic worked on the first try. Out of curiosity I also tried plain Manhattan distance (each robot to its own shelter) to see how it compares:
+
+| Region | Robots | Exact distance | Manhattan distance |
+| --- | ---: | ---: | ---: |
+| 1 | 4 | 6,580 states (16 ms) | 101,705 states (78 ms) |
+| 2 | 12 | 21,962 states (60 ms) | 2,547,616 states (6.80 s) |
+| 3 | 5 | 20,997 states (19 ms) | 953,050 states (1.58 s) |
+| 4 | 3 | 40,933 states (22 ms) | 655,157 states (582 ms) |
+| 5 | 2 | 139,391 states (62 ms) | 1,162,761 states (645 ms) |
+| **Total** | | **229,863 states (179 ms)** | **5,420,289 states (9.68 s)** |
+
+Precomputing the distances across all 5 regions took ~0.6ms total and made the search ~54× faster (over 100× faster on the 12-robot region). Definitely worth it.
+
+Still, ~135 ms felt like a lot, so I set up [divan](https://crates.io/crates/divan) to benchmark time and allocations. Turns out Part 2 was doing **1.8 million heap allocations (155 MB)** per run.
+
+A few cleanups without sacrificing readability:
+
+- Switching the precomputed distances from a `HashMap` to a `Grid` dropped Part 2 from **135 ms → 117 ms** (array lookup instead of hashing on every heuristic call).
+- Returning a fixed `[Option<_>; 4]` array from the successors closure instead of collecting into a `Vec` cut **230k allocations (29 MB)**, though wall time barely moved.
+- Avoiding cloning every visited node inside `pathfinding::search` cut another **327k allocations (36 MB)** and let `search` drop its `Clone` bound, though wall time barely moved here either.
+- Swapping Rust's default SipHash `HashMap` in `pathfinding::search` for `rustc-hash` (`FxHashMap`) was the biggest win: **111 ms → 72 ms** on Part 2 and **380 µs → 184 µs** on Part 1 (roughly 2× faster than where we started).
+
+| Step | Part 1 | Part 1 allocs | Part 2 | Part 2 allocs |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 390.3 µs | 3,388 (743.7 KB) | 134.6 ms | 1,806,720 (154.6 MB) |
+| `Grid<Option<usize>>` distances | 350.8 µs | 3,353 (583.3 KB) | 116.9 ms | 1,806,685 (154.4 MB) |
+| `[Option<_>; 4]` successors | 328.1 µs | 3,353 (583.3 KB) | 126.1 ms | 1,576,822 (125.0 MB) |
+| `PathKey` (no node clones) | 379.6 µs | 3,353 (491.0 KB) | 111.1 ms | 1,249,856 (88.5 MB) |
+| `rustc-hash` (`FxHashMap`) | 184.0 µs | 3,353 (491.0 KB) | 71.6 ms | 1,249,856 (88.5 MB) |
+
