@@ -6,7 +6,7 @@ use super::Path;
 
 pub fn reachable<N, IN>(start: N, successors: impl FnMut(&N) -> IN) -> impl Iterator<Item = Path<N>>
 where
-    N: Eq + Hash + Clone,
+    N: Eq + Hash,
     IN: IntoIterator<Item = (N, usize)>,
 {
     search(start, successors, |_node| 0)

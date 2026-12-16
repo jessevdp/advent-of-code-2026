@@ -10,7 +10,7 @@ pub fn shortest_path<N, IN>(
     is_goal: impl FnMut(&N) -> bool,
 ) -> Option<Path<N>>
 where
-    N: Eq + Hash + Clone,
+    N: Eq + Hash,
     IN: IntoIterator<Item = (N, usize)>,
 {
     shortest_path_with_heuristic(start, successors, |_node| 0, is_goal)
@@ -23,7 +23,7 @@ pub fn shortest_path_with_heuristic<N, IN>(
     mut is_goal: impl FnMut(&N) -> bool,
 ) -> Option<Path<N>>
 where
-    N: Eq + Hash + Clone,
+    N: Eq + Hash,
     IN: IntoIterator<Item = (N, usize)>,
 {
     search(start, successors, heuristic).find(|path| is_goal(path.end()))

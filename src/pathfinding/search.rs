@@ -1,6 +1,7 @@
+use std::borrow::Borrow;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
-use std::hash::Hash;
+use std::hash::{Hash, Hasher};
 
 use super::Path;
 
@@ -10,13 +11,14 @@ pub fn search<N, IN>(
     mut heuristic: impl FnMut(&N) -> usize,
 ) -> impl Iterator<Item = Path<N>>
 where
-    N: Eq + Hash + Clone,
+    N: Eq + Hash,
     IN: IntoIterator<Item = (N, usize)>,
 {
-    let mut best_costs = HashMap::from([(start.clone(), 0)]);
+    let start_path = Path::from_start(start);
+    let mut best_costs = HashMap::from([(PathKey(start_path.clone()), 0)]);
     let mut open = BinaryHeap::from([Entry {
-        estimated_total: heuristic(&start),
-        path: Path::from_start(start),
+        estimated_total: heuristic(start_path.end()),
+        path: start_path,
     }]);
     let mut pending: Option<Path<N>> = None;
 
@@ -25,15 +27,19 @@ where
             for (next_node, edge_cost) in successors(current.end()) {
                 let new_cost = current.cost() + edge_cost;
 
-                if best_costs.get(&next_node).is_some_and(|&best| new_cost >= best) {
+                if best_costs
+                    .get(&next_node)
+                    .is_some_and(|&best| new_cost >= best)
+                {
                     continue;
                 }
 
+                let path = current.extend(next_node, edge_cost);
                 open.push(Entry {
-                    estimated_total: new_cost + heuristic(&next_node),
-                    path: current.extend(next_node.clone(), edge_cost)
+                    estimated_total: new_cost + heuristic(path.end()),
+                    path: path.clone(),
                 });
-                best_costs.insert(next_node, new_cost);
+                best_costs.insert(PathKey(path), new_cost);
             }
         }
 
@@ -48,6 +54,28 @@ where
 
         None
     })
+}
+
+struct PathKey<N>(Path<N>);
+
+impl<N> Borrow<N> for PathKey<N> {
+    fn borrow(&self) -> &N {
+        self.0.end()
+    }
+}
+
+impl<N: PartialEq> PartialEq for PathKey<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.end() == other.0.end()
+    }
+}
+
+impl<N: Eq> Eq for PathKey<N> {}
+
+impl<N: Hash> Hash for PathKey<N> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.0.end().hash(state);
+    }
 }
 
 struct Entry<N> {
