@@ -107,3 +107,40 @@ A few cleanups without sacrificing readability:
 | `PathKey` (no node clones) | 379.6 µs | 3,353 (491.0 KB) | 111.1 ms | 1,249,856 (88.5 MB) |
 | `rustc-hash` (`FxHashMap`) | 184.0 µs | 3,353 (491.0 KB) | 71.6 ms | 1,249,856 (88.5 MB) |
 
+### A Tighter Heuristic
+
+Everything above was mechanical: fewer allocations, a faster hash, direct array lookups. The search itself still expanded the same 229,863 states.
+
+To actually cut the number of states, we need a tighter heuristic — one that still never overestimates. If we only look at each robot's distance to its shelter, `max(distance)` is already as tight as you can get: if every robot's path happened to line up on the exact same instructions, `max(distance)` would be the exact answer.
+
+But different directions can never happen on the same broadcast. Take two tiny pockets side by side:
+
+```
+######    ###
+#@..S#    #@#
+######    #.#
+          #.#
+          #S#
+          ###
+```
+
+- **Robot 1** needs `R R R` (3 steps).
+- **Robot 2** needs `D D D` (3 steps).
+
+Comparing the three heuristics on that starting state:
+
+- **Manhattan distance:** `max(3, 3) = 3`
+- **Exact maze distance:** `max(3, 3) = 3`
+- **Per-direction max:** `max(R) + max(D) = 3 + 3 = 6` (the exact answer)
+
+More generally, if every robot must use at least some number of `up`, `down`, `left`, and `right` instructions to reach its shelter, then any valid solution must send at least `max(up) + max(down) + max(left) + max(right)` broadcasts.
+
+One catch: you can't just count the instructions along *one* shortest path. If a pocket has a loop, a robot might have a route around the top that uses `2` ups and another route around the bottom that uses `0` ups — taking the counts from the first path could overestimate. Instead, we want the minimum number of each instruction across *any* path to the shelter. Turns out none of the pockets in my input even have loops, so it wouldn't have mattered here — still nice to compute the true minimum per direction so it stays valid even if they did.
+
+| Heuristic | States | Part 2 | Part 2 allocs |
+| --- | ---: | ---: | ---: |
+| `max(distance)` | 229,863 | 71.6 ms | 1,249,856 (88.5 MB) |
+| `max(U) + max(D) + max(L) + max(R)` | 174,896 | 51.0 ms | 949,495 (63.6 MB) |
+
+That replaces `distances_to_shelters`, so I rebuilt Part 1 to just call `pathfinding::shortest_path` directly per robot (162.7 µs, 2,879 allocations / 302.2 KB).
+

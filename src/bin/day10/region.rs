@@ -1,6 +1,29 @@
 use aoc::geometry::{Point, Vector};
 use aoc::grid::{Grid, GridView};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DirectionCounts {
+    pub up: usize,
+    pub down: usize,
+    pub left: usize,
+    pub right: usize,
+}
+
+impl DirectionCounts {
+    pub fn max(self, other: Self) -> Self {
+        Self {
+            up: self.up.max(other.up),
+            down: self.down.max(other.down),
+            left: self.left.max(other.left),
+            right: self.right.max(other.right),
+        }
+    }
+
+    pub fn total(self) -> usize {
+        self.up + self.down + self.left + self.right
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tile {
     Crystal,
@@ -84,26 +107,41 @@ impl Region {
         }
     }
 
-    pub fn all_in_shelters(&self, positions: &[Point]) -> bool {
-        positions
-            .iter()
-            .all(|&point| self.grid.get(point) == Some(&Tile::Shelter))
+    pub fn is_shelter(&self, point: Point) -> bool {
+        self.grid.get(point) == Some(&Tile::Shelter)
     }
 
-    pub fn distances_to_shelters(&self) -> Grid<Option<usize>> {
-        let mut distances = Grid::filled(self.grid.size(), None);
+    pub fn all_in_shelters(&self, positions: &[Point]) -> bool {
+        positions.iter().all(|&point| self.is_shelter(point))
+    }
+
+    pub fn min_direction_counts_to_shelters(&self) -> Grid<Option<DirectionCounts>> {
+        let mut counts = Grid::filled(self.grid.size(), None::<DirectionCounts>);
 
         for shelter in self.shelters() {
-            let paths_to_shelter = aoc::pathfinding::reachable(shelter, |&point| {
-                self.neighbors(point).map(|p| (p, 1))
-            });
+            for target_dir in [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT] {
+                let paths = aoc::pathfinding::reachable(shelter, |&point| {
+                    self.neighbors(point).map(move |neighbor| {
+                        (neighbor, usize::from(point - neighbor == target_dir))
+                    })
+                });
 
-            for path in paths_to_shelter {
-                distances.set(*path.end(), Some(path.cost()));
+                for path in paths {
+                    let point = *path.end();
+                    let mut entry = counts[point].unwrap_or_default();
+                    match target_dir {
+                        Vector::UP => entry.up = path.cost(),
+                        Vector::DOWN => entry.down = path.cost(),
+                        Vector::LEFT => entry.left = path.cost(),
+                        Vector::RIGHT => entry.right = path.cost(),
+                        _ => unreachable!(),
+                    }
+                    counts.set(point, Some(entry));
+                }
             }
         }
 
-        distances
+        counts
     }
 }
 
@@ -254,21 +292,65 @@ mod tests {
     }
 
     #[test]
-    fn distances_to_shelters_computes_exact_maze_distance_in_each_pocket() {
+    fn min_direction_counts_to_shelters_computes_lower_bounds_in_each_pocket() {
         let region = split_region();
 
-        let distances = region.distances_to_shelters();
+        let counts = region.min_direction_counts_to_shelters();
 
-        assert_eq!(distances[Point { x: 1, y: 2 }], Some(0));
-        assert_eq!(distances[Point { x: 1, y: 1 }], Some(1));
-        assert_eq!(distances[Point { x: 2, y: 2 }], Some(1));
-        assert_eq!(distances[Point { x: 2, y: 1 }], Some(2));
+        assert_eq!(
+            counts[Point { x: 1, y: 2 }],
+            Some(DirectionCounts::default())
+        );
+        assert_eq!(
+            counts[Point { x: 1, y: 1 }],
+            Some(DirectionCounts {
+                down: 1,
+                ..Default::default()
+            })
+        );
+        assert_eq!(
+            counts[Point { x: 2, y: 2 }],
+            Some(DirectionCounts {
+                left: 1,
+                ..Default::default()
+            })
+        );
+        assert_eq!(
+            counts[Point { x: 2, y: 1 }],
+            Some(DirectionCounts {
+                down: 1,
+                left: 1,
+                ..Default::default()
+            })
+        );
 
-        assert_eq!(distances[Point { x: 5, y: 2 }], Some(0));
-        assert_eq!(distances[Point { x: 5, y: 1 }], Some(1));
-        assert_eq!(distances[Point { x: 4, y: 2 }], Some(1));
-        assert_eq!(distances[Point { x: 4, y: 1 }], Some(2));
+        assert_eq!(
+            counts[Point { x: 5, y: 2 }],
+            Some(DirectionCounts::default())
+        );
+        assert_eq!(
+            counts[Point { x: 5, y: 1 }],
+            Some(DirectionCounts {
+                down: 1,
+                ..Default::default()
+            })
+        );
+        assert_eq!(
+            counts[Point { x: 4, y: 2 }],
+            Some(DirectionCounts {
+                right: 1,
+                ..Default::default()
+            })
+        );
+        assert_eq!(
+            counts[Point { x: 4, y: 1 }],
+            Some(DirectionCounts {
+                down: 1,
+                right: 1,
+                ..Default::default()
+            })
+        );
 
-        assert_eq!(distances[Point { x: 3, y: 1 }], None);
+        assert_eq!(counts[Point { x: 3, y: 1 }], None);
     }
 }

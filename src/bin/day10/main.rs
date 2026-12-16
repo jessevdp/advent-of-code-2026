@@ -1,6 +1,6 @@
 mod region;
 
-use region::Region;
+use region::{DirectionCounts, Region};
 
 use aoc::geometry::Vector;
 use aoc::runner;
@@ -10,25 +10,28 @@ fn main() {
 }
 
 pub fn part1(input: &str) -> usize {
-    let regions = Region::parse_all(input);
-    let mut instruction_counts = Vec::<usize>::new();
-
-    for region in regions {
-        let distances_to_shelters = region.distances_to_shelters();
-        instruction_counts.push(
+    Region::parse_all(input)
+        .iter()
+        .map(|region| {
             region
                 .robots()
                 .iter()
-                .map(|&robot_point| distances_to_shelters[robot_point].unwrap())
-                .sum(),
-        );
-    }
-
-    instruction_counts.into_iter().product()
+                .map(|&robot| {
+                    aoc::pathfinding::shortest_path(
+                        robot,
+                        |&point| region.neighbors(point).map(|p| (p, 1)),
+                        |&point| region.is_shelter(point),
+                    )
+                    .unwrap()
+                    .cost()
+                })
+                .sum::<usize>()
+        })
+        .product()
 }
 
 fn solve_part2_region(region: &Region) -> (usize, usize) {
-    let distances_to_shelters = region.distances_to_shelters();
+    let min_counts = region.min_direction_counts_to_shelters();
     let start: Vec<_> = region.robots().to_vec();
     let mut expanded = 0;
 
@@ -47,9 +50,9 @@ fn solve_part2_region(region: &Region) -> (usize, usize) {
         |robots| {
             robots
                 .iter()
-                .map(|&point| distances_to_shelters[point].unwrap())
-                .max()
-                .unwrap()
+                .map(|&point| min_counts[point].unwrap())
+                .fold(DirectionCounts::default(), DirectionCounts::max)
+                .total()
         },
         |robots| region.all_in_shelters(robots),
     )
