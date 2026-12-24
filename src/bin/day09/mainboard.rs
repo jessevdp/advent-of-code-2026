@@ -58,7 +58,12 @@ impl Mainboard {
                     continue;
                 }
 
-                let mut possible_futures: Vec<_> = Tile::possible(self.edges(point))
+                let possible = Tile::possible(self.edges(point));
+                if possible.len() > 2 {
+                    continue;
+                }
+
+                let mut possible_futures: Vec<_> = possible
                     .into_iter()
                     .filter_map(|tile| self.try_repair_full_with_guess(point, tile))
                     .take(2) // take 2 at most, if more than 2 survive we can't know which (yet)
