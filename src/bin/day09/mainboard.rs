@@ -9,27 +9,45 @@ use std::iter::once;
 use aoc::geometry::{Point, Vector};
 use aoc::grid::{Grid, GridView};
 use edge::{Edge, Edges};
-use path::Path;
+use path::{Endpoint, Path};
 use side::Side;
 use tile::Tile;
 
 #[derive(Clone)]
 pub struct Mainboard {
     tiles: Grid<Tile>,
+    endpoints: Grid<Option<Endpoint>>,
     trace_capacity: usize,
 }
 
 impl Mainboard {
     pub fn parse(input: &str) -> Self {
         let tiles = Grid::parse(input, Tile::parse);
+        let cell_count = tiles.width() * tiles.height();
+        assert!(cell_count <= u16::MAX as usize, "grid too large");
+
         let trace_capacity = tiles
             .iter()
             .filter(|&(_, &tile)| tile != Tile::Obstruction)
             .count();
-        Self {
+        let endpoints = Grid::new(tiles.size(), vec![None; cell_count]);
+
+        let mut board = Self {
             tiles,
+            endpoints,
             trace_capacity,
+        };
+
+        let initial_traces: Vec<_> = board
+            .tiles
+            .iter()
+            .filter_map(|(point, &tile)| tile.sides().map(|_| (point, tile)))
+            .collect();
+        for (point, tile) in initial_traces {
+            board.connect(point, tile);
         }
+
+        board
     }
 
     pub fn print_time(&self) -> usize {
@@ -87,7 +105,7 @@ impl Mainboard {
 
     fn try_repair_full_with_guess(&self, point: Point, tile: Tile) -> Option<Self> {
         let mut clone = self.clone();
-        clone.tiles.set(point, tile);
+        clone.place(point, tile);
 
         let Some(changed) = clone.deduce_from(self.damaged_neighbors(point)) else {
             // ran into a contradiction -> this future is impossible
@@ -95,8 +113,10 @@ impl Mainboard {
         };
 
         for p in once(point).chain(changed) {
-            let path = Path::walk(&clone, p);
-            if path.is_loop() && path.len() < self.trace_capacity {
+            if let Some(path) = clone.path_at(p)
+                && path.is_loop()
+                && path.len() < self.trace_capacity
+            {
                 // a change closed a loop that's too short -> this future is impossible
                 return None;
             }
@@ -118,7 +138,7 @@ impl Mainboard {
             match (possible.next(), possible.next()) {
                 (None, _) => return None,
                 (Some(tile), None) => {
-                    self.tiles.set(point, tile);
+                    self.place(point, tile);
                     changed.push(point);
                     queue.extend(self.damaged_neighbors(point));
                 }
@@ -127,6 +147,84 @@ impl Mainboard {
         }
 
         Some(changed)
+    }
+
+    pub(crate) fn place(&mut self, point: Point, tile: Tile) -> Path {
+        self.tiles.set(point, tile);
+        self.connect(point, tile)
+    }
+
+    pub(crate) fn path_at(&self, point: Point) -> Option<Path> {
+        let ep = self.endpoints[point]?;
+        Some(Path::new(
+            point,
+            self.index_point(ep.other()),
+            ep.len() as usize,
+        ))
+    }
+
+    fn connect(&mut self, point: Point, tile: Tile) -> Path {
+        let idx = self.point_index(point);
+        let Some([s1, s2]) = tile.sides() else {
+            return Path::new(point, point, 1);
+        };
+
+        let c1 = self.connected_endpoint(point, s1);
+        let c2 = self.connected_endpoint(point, s2);
+
+        match (c1, c2) {
+            (None, None) => {
+                self.endpoints.set(point, Some(Endpoint::new(idx, 1)));
+                Path::new(point, point, 1)
+            }
+            (Some((_, ep)), None) | (None, Some((_, ep))) => {
+                let end = ep.other();
+                let len = ep.len() + 1;
+                self.endpoints.set(point, Some(Endpoint::new(end, len)));
+                self.endpoints
+                    .set(self.index_point(end), Some(Endpoint::new(idx, len)));
+                Path::new(point, self.index_point(end), len as usize)
+            }
+            (Some((_, ep1)), Some((n2_idx, ep2))) => {
+                if ep1.other() == n2_idx {
+                    let len = ep1.len() + 1;
+                    self.endpoints.set(point, Some(Endpoint::new(idx, len)));
+                    Path::new(point, point, len as usize)
+                } else {
+                    let end1 = ep1.other();
+                    let end2 = ep2.other();
+                    let len = ep1.len() + ep2.len() + 1;
+                    self.endpoints
+                        .set(self.index_point(end1), Some(Endpoint::new(end2, len)));
+                    self.endpoints
+                        .set(self.index_point(end2), Some(Endpoint::new(end1, len)));
+                    Path::new(self.index_point(end1), self.index_point(end2), len as usize)
+                }
+            }
+        }
+    }
+
+    fn connected_endpoint(&self, point: Point, side: Side) -> Option<(u16, Endpoint)> {
+        let neighbor = point + side.vector();
+        let &neighbor_tile = self.tiles.get(neighbor)?;
+        if neighbor_tile.edge(side.opposite()) != Edge::Required {
+            return None;
+        }
+        let ep = self.endpoints[neighbor]?;
+        Some((self.point_index(neighbor), ep))
+    }
+
+    fn point_index(&self, point: Point) -> u16 {
+        (point.y as usize * self.tiles.width() + point.x as usize) as u16
+    }
+
+    fn index_point(&self, index: u16) -> Point {
+        let width = self.tiles.width();
+        let index = index as usize;
+        Point {
+            x: (index % width) as isize,
+            y: (index / width) as isize,
+        }
     }
 
     fn damaged_points(&self) -> Vec<Point> {

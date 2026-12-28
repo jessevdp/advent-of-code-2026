@@ -1,102 +1,89 @@
+use std::num::NonZeroU16;
+
 use aoc::geometry::Point;
-use aoc::grid::GridView;
 
-use super::Mainboard;
-use super::edge::Edge;
-use super::tile::Tile;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Endpoint {
+    other: u16,
+    len: NonZeroU16,
+}
 
+impl Endpoint {
+    pub fn new(other: u16, len: u16) -> Self {
+        Self {
+            other,
+            len: NonZeroU16::new(len).expect("path length must be non-zero"),
+        }
+    }
+
+    pub fn other(self) -> u16 {
+        self.other
+    }
+
+    pub fn len(self) -> u16 {
+        self.len.get()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Path {
     start: Point,
     end: Point,
-    steps: usize,
+    len: usize,
 }
 
 impl Path {
-    pub fn walk(mainboard: &Mainboard, start: Point) -> Self {
-        let mut path = Self {
-            start,
-            end: start,
-            steps: 0,
-        };
-        let Some(mut current_exit_side) = mainboard.tiles[start].sides().map(|sides| sides[0])
-        else {
-            return path;
-        };
-
-        while !path.is_loop() {
-            let next = path.end + current_exit_side.vector();
-
-            let Some(&tile) = mainboard.tiles.get(next) else {
-                break;
-            };
-
-            let entry_side = current_exit_side.opposite();
-
-            if tile == Tile::Damaged || tile.edge(entry_side) == Edge::Blocked {
-                break;
-            }
-
-            path.end = next;
-            path.steps += 1;
-            current_exit_side = tile.exit_side(entry_side).unwrap();
-        }
-
-        path
+    pub fn new(start: Point, end: Point, len: usize) -> Self {
+        Self { start, end, len }
     }
 
     pub fn is_loop(&self) -> bool {
-        self.steps > 0 && self.start == self.end
+        self.len > 1 && self.start == self.end
     }
 
     pub fn len(&self) -> usize {
-        if self.is_loop() {
-            self.steps
-        } else {
-            self.steps + 1
-        }
+        self.len
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mainboard::Mainboard;
+    use crate::mainboard::tile::Tile;
 
     #[test]
-    fn walk_complete_loop() {
+    fn complete_loop() {
         let board = Mainboard::parse("F-7\n|#|\nL-J");
-        let path = Path::walk(&board, Point { x: 0, y: 0 });
+        let path = board.path_at(Point { x: 2, y: 2 }).unwrap();
 
         assert!(path.is_loop());
         assert_eq!(path.len(), 8);
     }
 
     #[test]
-    fn walk_early_loop() {
-        let board = Mainboard::parse("F7..\nLJ..");
-        let path = Path::walk(&board, Point { x: 0, y: 0 });
+    fn early_loop() {
+        let mut board = Mainboard::parse("F7..\nL...");
+        let path = board.place(Point { x: 1, y: 1 }, Tile::TopLeft);
 
         assert!(path.is_loop());
         assert_eq!(path.len(), 4);
     }
 
     #[test]
-    fn walk_stops_at_damaged() {
+    fn open_path_stops_at_damaged() {
         let board = Mainboard::parse("F-7\nL..");
-        let path = Path::walk(&board, Point { x: 0, y: 0 });
+        let path = board.path_at(Point { x: 2, y: 0 }).unwrap();
 
         assert!(!path.is_loop());
+        assert_eq!(path.len(), 4);
     }
 
     #[test]
-    fn walk_on_damaged_or_obstruction() {
+    fn damaged_or_obstruction_has_no_path() {
         let board = Mainboard::parse("F.#\n...");
 
-        let damaged = Path::walk(&board, Point { x: 1, y: 0 });
-        assert!(!damaged.is_loop());
-        assert_eq!(damaged.len(), 1);
-
-        let obstruction = Path::walk(&board, Point { x: 2, y: 0 });
-        assert!(!obstruction.is_loop());
-        assert_eq!(obstruction.len(), 1);
+        assert!(board.path_at(Point { x: 1, y: 0 }).is_none());
+        assert!(board.path_at(Point { x: 2, y: 0 }).is_none());
     }
 }

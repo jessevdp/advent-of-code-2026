@@ -68,17 +68,6 @@ impl Tile {
         }
     }
 
-    pub fn exit_side(&self, entry: Side) -> Option<Side> {
-        let [a, b] = self.sides()?;
-        if entry == a {
-            Some(b)
-        } else if entry == b {
-            Some(a)
-        } else {
-            None
-        }
-    }
-
     pub fn possible(edges: Edges) -> impl Iterator<Item = Self> {
         let constraints = [
             (Top, edges.top),
@@ -213,32 +202,6 @@ mod tests {
 
         for (tile, expected) in cases {
             assert_eq!(tile.sides(), expected, "{tile:?}");
-        }
-    }
-
-    #[test]
-    fn exit_side_for_all_tiles() {
-        let cases = [
-            // (tile, top, bottom, left, right)
-            (Obstruction, None, None, None, None),
-            (Damaged, None, None, None, None),
-            (Vertical, Some(Bottom), Some(Top), None, None),
-            (Horizontal, None, None, Some(Right), Some(Left)),
-            (BottomRight, None, Some(Right), None, Some(Bottom)),
-            (BottomLeft, None, Some(Left), Some(Bottom), None),
-            (TopRight, Some(Right), None, None, Some(Top)),
-            (TopLeft, Some(Left), None, Some(Top), None),
-        ];
-
-        for (tile, top, bottom, left, right) in cases {
-            assert_eq!(tile.exit_side(Top), top, "{tile:?} entering from Top");
-            assert_eq!(
-                tile.exit_side(Bottom),
-                bottom,
-                "{tile:?} entering from Bottom"
-            );
-            assert_eq!(tile.exit_side(Left), left, "{tile:?} entering from Left");
-            assert_eq!(tile.exit_side(Right), right, "{tile:?} entering from Right");
         }
     }
 
