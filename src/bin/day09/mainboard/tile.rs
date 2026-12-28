@@ -79,7 +79,7 @@ impl Tile {
         }
     }
 
-    pub fn possible(edges: Edges) -> Vec<Self> {
+    pub fn possible(edges: Edges) -> impl Iterator<Item = Self> {
         let constraints = [
             (Top, edges.top),
             (Bottom, edges.bottom),
@@ -96,12 +96,11 @@ impl Tile {
             TopLeft,
         ]
         .into_iter()
-        .filter(|tile| {
+        .filter(move |tile| {
             constraints
                 .iter()
                 .all(|&(side, edge)| edge == Unknown || tile.edge(side) == edge)
         })
-        .collect()
     }
 }
 
@@ -319,7 +318,7 @@ mod tests {
         ];
 
         for &(edges, expected) in cases {
-            let got = Tile::possible(edges);
+            let got: Vec<_> = Tile::possible(edges).collect();
             assert_eq!(got.len(), expected.len(), "{edges:?}: got {got:?}");
             for tile in expected {
                 assert!(got.contains(tile), "{edges:?}: missing {tile:?} in {got:?}");

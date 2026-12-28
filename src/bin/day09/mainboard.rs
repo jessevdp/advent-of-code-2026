@@ -58,15 +58,15 @@ impl Mainboard {
                     continue;
                 }
 
-                let possible = Tile::possible(self.edges(point));
-                if possible.len() > 2 {
+                let mut possible = Tile::possible(self.edges(point));
+                let (Some(a), Some(b), None) = (possible.next(), possible.next(), possible.next())
+                else {
                     continue;
-                }
+                };
 
-                let mut possible_futures: Vec<_> = possible
+                let mut possible_futures: Vec<_> = [a, b]
                     .into_iter()
                     .filter_map(|tile| self.try_repair_full_with_guess(point, tile))
-                    .take(2) // take 2 at most, if more than 2 survive we can't know which (yet)
                     .collect();
 
                 if possible_futures.len() == 1 {
@@ -105,7 +105,8 @@ impl Mainboard {
         Some(clone)
     }
 
-    fn deduce_from(&mut self, mut queue: Vec<Point>) -> Option<Vec<Point>> {
+    fn deduce_from(&mut self, points: impl IntoIterator<Item = Point>) -> Option<Vec<Point>> {
+        let mut queue: Vec<Point> = points.into_iter().collect();
         let mut changed = Vec::new();
 
         while let Some(point) = queue.pop() {
@@ -113,14 +114,15 @@ impl Mainboard {
                 continue;
             }
 
-            match Tile::possible(self.edges(point)).as_slice() {
-                [] => return None,
-                &[tile] => {
+            let mut possible = Tile::possible(self.edges(point));
+            match (possible.next(), possible.next()) {
+                (None, _) => return None,
+                (Some(tile), None) => {
                     self.grid.set(point, tile);
                     changed.push(point);
                     queue.extend(self.damaged_neighbors(point));
                 }
-                _ => continue,
+                (Some(_), Some(_)) => continue,
             }
         }
 
@@ -134,11 +136,9 @@ impl Mainboard {
             .collect()
     }
 
-    fn damaged_neighbors(&self, point: Point) -> Vec<Point> {
+    fn damaged_neighbors(&self, point: Point) -> impl Iterator<Item = Point> {
         self.neighbors(point)
-            .into_iter()
             .filter_map(|(point, tile)| (tile == Tile::Damaged).then_some(point))
-            .collect()
     }
 
     fn edges(&self, point: Point) -> Edges {
@@ -162,14 +162,13 @@ impl Mainboard {
         }
     }
 
-    fn neighbors(&self, point: Point) -> Vec<(Point, Tile)> {
+    fn neighbors(&self, point: Point) -> impl Iterator<Item = (Point, Tile)> {
         [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
             .into_iter()
-            .filter_map(|dir| {
+            .filter_map(move |dir| {
                 let neighbor = point + dir;
                 self.grid.get(neighbor).map(|&tile| (neighbor, tile))
             })
-            .collect()
     }
 }
 
