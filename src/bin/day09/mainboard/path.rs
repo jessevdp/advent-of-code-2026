@@ -6,22 +6,25 @@ use super::edge::Edge;
 use super::tile::Tile;
 
 pub struct Path {
-    points: Vec<Point>,
+    start: Point,
+    end: Point,
+    steps: usize,
 }
 
 impl Path {
     pub fn walk(mainboard: &Mainboard, start: Point) -> Self {
         let mut path = Self {
-            points: vec![start],
+            start,
+            end: start,
+            steps: 0,
         };
-        let mut current_point = start;
         let Some(mut current_exit_side) = mainboard.grid[start].sides().map(|sides| sides[0])
         else {
             return path;
         };
 
         while !path.is_loop() {
-            let next = current_point + current_exit_side.vector();
+            let next = path.end + current_exit_side.vector();
 
             let Some(&tile) = mainboard.grid.get(next) else {
                 break;
@@ -33,8 +36,8 @@ impl Path {
                 break;
             }
 
-            path.points.push(next);
-            current_point = next;
+            path.end = next;
+            path.steps += 1;
             current_exit_side = tile.exit_side(entry_side).unwrap();
         }
 
@@ -42,23 +45,15 @@ impl Path {
     }
 
     pub fn is_loop(&self) -> bool {
-        self.points.len() > 1 && self.start() == self.current()
+        self.steps > 0 && self.start == self.end
     }
 
     pub fn len(&self) -> usize {
         if self.is_loop() {
-            self.points.len() - 1
+            self.steps
         } else {
-            self.points.len()
+            self.steps + 1
         }
-    }
-
-    fn start(&self) -> Point {
-        self.points[0]
-    }
-
-    fn current(&self) -> Point {
-        self.points[self.points.len() - 1]
     }
 }
 
