@@ -287,3 +287,35 @@ If a pass ever finished with damaged tiles still left, _that_ would be the point
 #### Performance note
 
 I wondered if walking a path from scratch on every changed tile (`O(N)` in the worst case) would be too slow, and thought about caching and merging path segments as tiles get placed. Turns out it wasn't needed — the uncached version solves the `140×140` input in ~33ms.
+
+### Optimizing
+
+After comparing notes with someone else's solution, I got curious where the time actually goes (on the full `140×140` input). I figured cloning the whole grid on every guess would be the main culprit.
+
+Turns out it wasn't. Cloning the tile grid barely showed up at all — almost all the time was spent in `Path::walk`, re-walking the same traces over and over for more than a million steps total. Even after stripping out the `Vec` of points from `Path::walk` so it only counted steps, walking still took up most of Part 2.
+
+#### Caching path endpoints
+
+That brought back the idea I skipped in the note above: keeping track of path segments as tiles get placed instead of walking from scratch.
+
+We add a second grid next to `tiles` where each open end of a path stores its other endpoint and how long the path is. Whenever we place a tile, we only look at the two neighbors it connects to:
+
+- No connected neighbors yet -> new 1-tile path pointing to itself.
+- One connected neighbor -> extend that path by 1 and update both ends.
+- Two connected neighbors -> either merge two separate paths into one longer path, or — if they're already the two ends of the _same_ path — we just closed a loop, and we immediately know its length.
+
+No more walking at all, and Part 2 dropped to ~3.7ms.
+
+#### Replacing clones with an undo log
+
+Adding that second grid did create a new problem: now cloning the board on every guess was copying a lot more memory (~126 MB total across ~1,300 guesses). Cloning finally _was_ the bottleneck.
+
+Since a single guess only touches a handful of tiles and endpoints anyway, we can test guesses directly on the board and roll them back afterward. Before testing a guess, we turn on a small undo log that records the previous value of every tile or endpoint we overwrite. Once we know whether the guess is valid, we pop those entries back into place. If only one guess survives, we place it for real.
+
+That cut Part 2 down to under **2ms** (~4× faster than where we started) and ~2.6 MB allocated total:
+
+| Stage | Part 2 (warm) | Allocated |
+|---|---:|---:|
+| Original (`Path::walk` + cloning) | 7.84 ms | 86.5 MB |
+| Caching path endpoints | 3.68 ms | 126.4 MB |
+| Undo log (no cloning) | 1.73 ms | 2.57 MB |
