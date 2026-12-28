@@ -18,7 +18,7 @@ impl Path {
             end: start,
             steps: 0,
         };
-        let Some(mut current_exit_side) = mainboard.grid[start].sides().map(|sides| sides[0])
+        let Some(mut current_exit_side) = mainboard.tiles[start].sides().map(|sides| sides[0])
         else {
             return path;
         };
@@ -26,7 +26,7 @@ impl Path {
         while !path.is_loop() {
             let next = path.end + current_exit_side.vector();
 
-            let Some(&tile) = mainboard.grid.get(next) else {
+            let Some(&tile) = mainboard.tiles.get(next) else {
                 break;
             };
 

@@ -15,26 +15,26 @@ use tile::Tile;
 
 #[derive(Clone)]
 pub struct Mainboard {
-    grid: Grid<Tile>,
+    tiles: Grid<Tile>,
     trace_capacity: usize,
 }
 
 impl Mainboard {
     pub fn parse(input: &str) -> Self {
-        let grid = Grid::parse(input, Tile::parse);
-        let trace_capacity = grid
+        let tiles = Grid::parse(input, Tile::parse);
+        let trace_capacity = tiles
             .iter()
             .filter(|&(_, &tile)| tile != Tile::Obstruction)
             .count();
         Self {
-            grid,
+            tiles,
             trace_capacity,
         }
     }
 
     pub fn print_time(&self) -> usize {
         let mut total = 0;
-        for (point, tile) in self.grid.iter() {
+        for (point, tile) in self.tiles.iter() {
             let x = point.x as usize;
             let y = point.y as usize;
             let factor = 1 + y + (x * 1000);
@@ -54,7 +54,7 @@ impl Mainboard {
             let mut changed = false;
 
             for point in self.damaged_points() {
-                if self.grid[point] != Tile::Damaged {
+                if self.tiles[point] != Tile::Damaged {
                     continue;
                 }
 
@@ -87,7 +87,7 @@ impl Mainboard {
 
     fn try_repair_full_with_guess(&self, point: Point, tile: Tile) -> Option<Self> {
         let mut clone = self.clone();
-        clone.grid.set(point, tile);
+        clone.tiles.set(point, tile);
 
         let Some(changed) = clone.deduce_from(self.damaged_neighbors(point)) else {
             // ran into a contradiction -> this future is impossible
@@ -110,7 +110,7 @@ impl Mainboard {
         let mut changed = Vec::new();
 
         while let Some(point) = queue.pop() {
-            if self.grid[point] != Tile::Damaged {
+            if self.tiles[point] != Tile::Damaged {
                 continue;
             }
 
@@ -118,7 +118,7 @@ impl Mainboard {
             match (possible.next(), possible.next()) {
                 (None, _) => return None,
                 (Some(tile), None) => {
-                    self.grid.set(point, tile);
+                    self.tiles.set(point, tile);
                     changed.push(point);
                     queue.extend(self.damaged_neighbors(point));
                 }
@@ -130,7 +130,7 @@ impl Mainboard {
     }
 
     fn damaged_points(&self) -> Vec<Point> {
-        self.grid
+        self.tiles
             .iter()
             .filter_map(|(point, &tile)| (tile == Tile::Damaged).then_some(point))
             .collect()
@@ -144,19 +144,19 @@ impl Mainboard {
     fn edges(&self, point: Point) -> Edges {
         Edges {
             top: self
-                .grid
+                .tiles
                 .get(point + Vector::UP)
                 .map_or(Edge::Blocked, |tile| tile.edge(Side::Bottom)),
             bottom: self
-                .grid
+                .tiles
                 .get(point + Vector::DOWN)
                 .map_or(Edge::Blocked, |tile| tile.edge(Side::Top)),
             left: self
-                .grid
+                .tiles
                 .get(point + Vector::LEFT)
                 .map_or(Edge::Blocked, |tile| tile.edge(Side::Right)),
             right: self
-                .grid
+                .tiles
                 .get(point + Vector::RIGHT)
                 .map_or(Edge::Blocked, |tile| tile.edge(Side::Left)),
         }
@@ -167,14 +167,14 @@ impl Mainboard {
             .into_iter()
             .filter_map(move |dir| {
                 let neighbor = point + dir;
-                self.grid.get(neighbor).map(|&tile| (neighbor, tile))
+                self.tiles.get(neighbor).map(|&tile| (neighbor, tile))
             })
     }
 }
 
 impl fmt::Display for Mainboard {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.grid)
+        write!(f, "{}", self.tiles)
     }
 }
 
@@ -187,11 +187,11 @@ mod tests {
     fn parse_builds_grid_of_tiles() {
         let board = Mainboard::parse("F-7\n|#|\nL-J");
 
-        assert_eq!(board.grid.width(), 3);
-        assert_eq!(board.grid.height(), 3);
-        assert_eq!(board.grid[Point { x: 0, y: 0 }], Tile::BottomRight);
-        assert_eq!(board.grid[Point { x: 1, y: 1 }], Tile::Obstruction);
-        assert_eq!(board.grid[Point { x: 2, y: 2 }], Tile::TopLeft);
+        assert_eq!(board.tiles.width(), 3);
+        assert_eq!(board.tiles.height(), 3);
+        assert_eq!(board.tiles[Point { x: 0, y: 0 }], Tile::BottomRight);
+        assert_eq!(board.tiles[Point { x: 1, y: 1 }], Tile::Obstruction);
+        assert_eq!(board.tiles[Point { x: 2, y: 2 }], Tile::TopLeft);
     }
 
     #[test]
@@ -223,8 +223,8 @@ L-J#LJ",
 
         board.repair_deducible();
 
-        for (point, &tile) in expected.grid.iter() {
-            assert_eq!(board.grid[point], tile, "mismatch at {:?}", point);
+        for (point, &tile) in expected.tiles.iter() {
+            assert_eq!(board.tiles[point], tile, "mismatch at {:?}", point);
         }
     }
 }
