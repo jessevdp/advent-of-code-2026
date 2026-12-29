@@ -1,11 +1,17 @@
+mod condition;
+mod instruction;
+mod operation;
+mod program;
+
 use aoc::runner;
+use program::Program;
 
 fn main() {
     runner::run(11, part1, part2);
 }
 
-fn part1(_input: &str) -> i64 {
-    todo!()
+fn part1(input: &str) -> i64 {
+    Program::parse(input).run(2026)
 }
 
 fn part2(_input: &str) -> usize {
