@@ -79,14 +79,8 @@ impl Mainboard {
                     continue;
                 }
 
-                let mut possible = Tile::possible(self.edges(point));
-                let (Some(a), Some(b), None) = (possible.next(), possible.next(), possible.next())
-                else {
-                    continue;
-                };
-
                 let mut winner = None;
-                for tile in [a, b] {
+                for tile in Tile::possible(self.edges(point)) {
                     if self.is_valid_guess(point, tile) {
                         if winner.is_some() {
                             winner = None;
