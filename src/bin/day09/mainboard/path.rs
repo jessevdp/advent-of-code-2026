@@ -1,31 +1,6 @@
-use std::num::NonZeroU16;
-
 use aoc::geometry::Point;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Endpoint {
-    other: u16,
-    len: NonZeroU16,
-}
-
-impl Endpoint {
-    pub fn new(other: u16, len: u16) -> Self {
-        Self {
-            other,
-            len: NonZeroU16::new(len).expect("path length must be non-zero"),
-        }
-    }
-
-    pub fn other(self) -> u16 {
-        self.other
-    }
-
-    pub fn len(self) -> u16 {
-        self.len.get()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Eq)]
 pub struct Path {
     start: Point,
     end: Point,
@@ -33,8 +8,52 @@ pub struct Path {
 }
 
 impl Path {
-    pub fn new(start: Point, end: Point, len: usize) -> Self {
-        Self { start, end, len }
+    pub fn single(point: Point) -> Self {
+        Self {
+            start: point,
+            end: point,
+            len: 1,
+        }
+    }
+
+    pub fn extend(self, point: Point) -> Self {
+        Self {
+            start: point,
+            end: self.end,
+            len: self.len + 1,
+        }
+    }
+
+    pub fn merge(self, other: Self, point: Point) -> Self {
+        if self == other {
+            Self {
+                start: point,
+                end: point,
+                len: self.len + 1,
+            }
+        } else {
+            Self {
+                start: self.end,
+                end: other.end,
+                len: self.len + other.len + 1,
+            }
+        }
+    }
+
+    pub fn reversed(self) -> Self {
+        Self {
+            start: self.end,
+            end: self.start,
+            len: self.len,
+        }
+    }
+
+    pub fn start(&self) -> Point {
+        self.start
+    }
+
+    pub fn end(&self) -> Point {
+        self.end
     }
 
     pub fn is_loop(&self) -> bool {
@@ -43,6 +62,14 @@ impl Path {
 
     pub fn len(&self) -> usize {
         self.len
+    }
+}
+
+impl PartialEq for Path {
+    fn eq(&self, other: &Self) -> bool {
+        self.len == other.len
+            && ((self.start, self.end) == (other.start, other.end)
+                || (self.start, self.end) == (other.end, other.start))
     }
 }
 

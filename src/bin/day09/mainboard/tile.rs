@@ -56,6 +56,10 @@ impl Tile {
         }
     }
 
+    pub fn is_trace(&self) -> bool {
+        !matches!(self, Obstruction | Damaged)
+    }
+
     pub fn sides(&self) -> Option<[Side; 2]> {
         match self {
             Vertical => Some([Top, Bottom]),
