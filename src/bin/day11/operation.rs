@@ -23,6 +23,13 @@ impl Operation {
             Operation::Reflect(n) => n - acc,
         }
     }
+
+    pub fn inverse(self) -> Self {
+        match self {
+            Self::Add(n) => Self::Add(-n),
+            Self::Reflect(n) => Self::Reflect(n),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -62,5 +69,26 @@ mod tests {
     fn apply_reflect() {
         assert_eq!(Operation::Reflect(93).apply(8), 85);
         assert_eq!(Operation::Reflect(20).apply(25), -5);
+    }
+
+    #[test]
+    fn inverse_add() {
+        assert_eq!(Operation::Add(3).inverse(), Operation::Add(-3));
+        assert_eq!(Operation::Add(-8).inverse(), Operation::Add(8));
+    }
+
+    #[test]
+    fn inverse_reflect() {
+        assert_eq!(Operation::Reflect(15).inverse(), Operation::Reflect(15));
+        assert_eq!(Operation::Reflect(-5).inverse(), Operation::Reflect(-5));
+    }
+
+    #[test]
+    fn inverse_undoes_apply() {
+        let add = Operation::Add(48);
+        assert_eq!(add.inverse().apply(add.apply(11)), 11);
+
+        let reflect = Operation::Reflect(93);
+        assert_eq!(reflect.inverse().apply(reflect.apply(11)), 11);
     }
 }

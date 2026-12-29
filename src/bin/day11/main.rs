@@ -14,8 +14,8 @@ fn part1(input: &str) -> i64 {
     Program::parse(input).run(2026)
 }
 
-fn part2(_input: &str) -> usize {
-    todo!()
+fn part2(input: &str) -> usize {
+    Program::parse(input).inputs_for(2026).len()
 }
 
 #[cfg(test)]
@@ -44,5 +44,20 @@ acc = acc + -359";
     #[test]
     fn part2_matches_example() {
         assert_eq!(part2(EXAMPLE), 40);
+    }
+
+    #[test]
+    fn inputs_for_matches_example_location_ids() {
+        let mut inputs = Program::parse(EXAMPLE).inputs_for(2026);
+        inputs.sort_unstable();
+
+        assert_eq!(
+            inputs,
+            vec![
+                412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447, 448, 449,
+                450, 455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477, 478, 481, 486, 489,
+                490, 495, 496, 497, 498, 503, 504, 507,
+            ]
+        );
     }
 }

@@ -23,6 +23,21 @@ impl Program {
         }
         acc
     }
+
+    pub fn inputs_for(&self, output: i64) -> Vec<i64> {
+        let mut current = vec![output];
+        let mut next = Vec::new();
+
+        for &instruction in self.instructions.iter().rev() {
+            for &acc in &current {
+                next.extend(instruction.inputs_for(acc));
+            }
+            std::mem::swap(&mut current, &mut next);
+            next.clear();
+        }
+
+        current
+    }
 }
 
 #[cfg(test)]
@@ -77,5 +92,24 @@ acc = 15 - acc if acc > 8
         assert_eq!(program.run(9), 8);
         assert_eq!(program.run(10), 5);
         assert_eq!(program.run(15), 5);
+    }
+
+    #[test]
+    fn inputs_for_mini_example() {
+        let program = Program {
+            instructions: vec![
+                Instruction::new(Operation::Add(3), Some(Condition::LessThan(10))),
+                Instruction::new(Operation::Reflect(20), None),
+                Instruction::new(Operation::Reflect(15), Some(Condition::GreaterThan(8))),
+            ],
+        };
+
+        let mut for_5 = program.inputs_for(5);
+        for_5.sort_unstable();
+        assert_eq!(for_5, vec![7, 10, 15]);
+
+        let mut for_8 = program.inputs_for(8);
+        for_8.sort_unstable();
+        assert_eq!(for_8, vec![9, 12]);
     }
 }
