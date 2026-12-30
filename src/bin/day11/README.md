@@ -128,7 +128,7 @@ Actually, since part 2 only asks *how many* location IDs produce `2026` — not 
 
 While thinking through how to model ranges and branches, I got worried about the number of branches going forwards. The 12-line example has 8 `if` statements (up to `2^8 = 256` branches for only 40 matching location IDs, according to the puzzle description), and my real input has 92 `if` statements — up to `2^92` (~5 octillion? — 5 billion billion billion) branches. Not saying the number of *possible* branches even approaches that theoretical maximum, but even a tiny fraction of it is still way too many.
 
-If I instead start from the target output and walk backwards through the program, I don't need ranges or branches at all. Instead of tracking ranges for every possible output, I only keep values that can actually produce the target.
+If I instead start from the target output and walk backwards through the program, I don't need ranges or branches at all. Only keeping values that actually produce `2026` will hopefully prune the search space enough.
 
 Walking backwards from `5` on the 3-line example, one instruction at a time:
 
@@ -166,3 +166,65 @@ Candidates: `{ 7, 10, 15 }`
 Even though I solved part 1 by running the input as Ruby, I'm going to wire up part 1 in Rust too now that I'm building `Program`, `Instruction`, `Operation`, and `Condition` anyway.
 
 Shit — this works on the example from the puzzle description (finds all 40 location IDs), but on the real input the candidate list blows up too. Halfway through the 177 instructions there are already millions of candidates in memory and it just keeps growing until you kill it (or run out of RAM).
+
+### Back to Ranges, but Backwards
+
+Looking at the backwards candidates on the real input, two things stood out:
+
+1. Every single candidate is unique — so a `HashSet` won't save me from duplicates.
+2. They aren't scattered numbers. They form big continuous blocks.
+
+Through the first ~60 instructions in reverse on the real input, it's actually one giant continuous range:
+
+```text
+rev  1 (line 177): 1880            (1 value)
+rev  6 (line 172): 3491..=3492     (2 values)
+rev  8 (line 170): 3712..=3715     (4 values)
+rev  9 (line 169): 3712..=3719     (8 values)
+rev 16 (line 162): 1641..=1672     (32 values)
+rev 59 (line 119): -15208..=50327  (65536 values)
+```
+
+It won't *always* stay one continuous range — the 40 location IDs from the puzzle example already have plenty of gaps (`412, 415..=416, 421..=424, ...`). You can see it split and stitch on the example too:
+
+```text
+rev 1: 2385                                               | acc = acc + -359
+rev 2: 2384..=2385                                        | acc = 4769 - acc if acc < 2385
+rev 4: 2380..=2381, 2384..=2385                           | acc = 4765 - acc if acc < 2382
+rev 5: 2380, 2383..=2384                                  | acc = acc + 1 if acc > 2380
+rev 8: 1544, 1547..=1548, 1553..=1556, 1561..=1562, 1565  | acc = acc + -8 if acc > 1554
+```
+
+So I'm back to ranges — just going backwards instead of forwards, starting from `2026`.
+
+Rather than using Rust's built-in `Range` (which isn't `Copy`, so I'd be calling `.clone()` everywhere), I'll make a small custom `Span` struct. That avoids colliding with `Range` and gives me a home for potential helper methods.
+
+To do the work in bulk on spans, I need three pieces:
+
+- **Apply an operation to a span.** `Add(n)` shifts both ends by `n`. `Reflect(n)` mirrors the span around `n / 2`, moving `[start, end]` to `[n - end, n - start]`.
+- **Split a span on a condition** into the matching part and the non-matching part (either half might be empty).
+- **Stitch neighboring spans back together** between steps, so adjacent pieces don't split into thousands of tiny spans. (Probably by keeping them sorted.)
+
+Here's what undoing a single `if` looks like on a span:
+
+```text
+Start
+  [5, 10]
+
+Undo: acc = 15 - acc if acc > 8
+  if it ran:
+    undo (15 - acc):  [5, 10] -> [15 - 10, 15 - 5]
+                              -> [5, 10]
+    keep acc > 8:     [5, 10] -> [9, 10]
+
+  if skipped:
+    keep acc <= 8:    [5, 10] -> [5, 8]
+
+  results:
+    [5, 8] and [9, 10]
+
+  stitch neighbors:
+    [5, 10]
+```
+
+That works on the real input — part 2 finishes in ~4.1 ms!

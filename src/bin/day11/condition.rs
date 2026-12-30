@@ -1,3 +1,5 @@
+use crate::span::Span;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Condition {
     LessThan(i64),
@@ -20,6 +22,24 @@ impl Condition {
             Condition::LessThan(n) => acc < n,
             Condition::GreaterThan(n) => acc > n,
         }
+    }
+
+    pub fn matching(self, span: Span) -> Option<Span> {
+        let (start, end) = match self {
+            Condition::LessThan(n) => (span.start(), n.min(span.end())),
+            Condition::GreaterThan(n) => ((n + 1).max(span.start()), span.end()),
+        };
+
+        Span::new(start, end)
+    }
+
+    pub fn non_matching(self, span: Span) -> Option<Span> {
+        let (start, end) = match self {
+            Condition::LessThan(n) => (n.max(span.start()), span.end()),
+            Condition::GreaterThan(n) => (span.start(), (n + 1).min(span.end())),
+        };
+
+        Span::new(start, end)
     }
 }
 
@@ -56,5 +76,49 @@ mod tests {
         assert!(!condition.matches(9));
         assert!(!condition.matches(10));
         assert!(condition.matches(11));
+    }
+
+    #[test]
+    fn matching_less_than() {
+        let cond = Condition::LessThan(10);
+        assert_eq!(cond.matching(Span::new(2, 8).unwrap()), Span::new(2, 8));
+        assert_eq!(cond.matching(Span::new(5, 15).unwrap()), Span::new(5, 10));
+        assert_eq!(cond.matching(Span::new(10, 15).unwrap()), None);
+    }
+
+    #[test]
+    fn non_matching_less_than() {
+        let cond = Condition::LessThan(10);
+        assert_eq!(
+            cond.non_matching(Span::new(10, 15).unwrap()),
+            Span::new(10, 15)
+        );
+        assert_eq!(
+            cond.non_matching(Span::new(5, 15).unwrap()),
+            Span::new(10, 15)
+        );
+        assert_eq!(cond.non_matching(Span::new(2, 10).unwrap()), None);
+    }
+
+    #[test]
+    fn matching_greater_than() {
+        let cond = Condition::GreaterThan(10);
+        assert_eq!(cond.matching(Span::new(11, 15).unwrap()), Span::new(11, 15));
+        assert_eq!(cond.matching(Span::new(5, 15).unwrap()), Span::new(11, 15));
+        assert_eq!(cond.matching(Span::new(5, 11).unwrap()), None);
+    }
+
+    #[test]
+    fn non_matching_greater_than() {
+        let cond = Condition::GreaterThan(10);
+        assert_eq!(
+            cond.non_matching(Span::new(5, 11).unwrap()),
+            Span::new(5, 11)
+        );
+        assert_eq!(
+            cond.non_matching(Span::new(5, 15).unwrap()),
+            Span::new(5, 11)
+        );
+        assert_eq!(cond.non_matching(Span::new(11, 15).unwrap()), None);
     }
 }

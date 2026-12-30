@@ -1,4 +1,5 @@
 use crate::instruction::Instruction;
+use crate::span_set::SpanSet;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
@@ -24,16 +25,15 @@ impl Program {
         acc
     }
 
-    pub fn inputs_for(&self, output: i64) -> Vec<i64> {
-        let mut current = vec![output];
-        let mut next = Vec::new();
+    pub fn inputs_for(&self, output: i64) -> SpanSet {
+        let mut current = SpanSet::single(output);
 
         for &instruction in self.instructions.iter().rev() {
-            for &acc in &current {
-                next.extend(instruction.inputs_for(acc));
+            let mut next = Vec::new();
+            for &span in current.spans() {
+                next.extend(instruction.inputs_for(span));
             }
-            std::mem::swap(&mut current, &mut next);
-            next.clear();
+            current = SpanSet::from_spans(next);
         }
 
         current
@@ -104,12 +104,14 @@ acc = 15 - acc if acc > 8
             ],
         };
 
-        let mut for_5 = program.inputs_for(5);
-        for_5.sort_unstable();
-        assert_eq!(for_5, vec![7, 10, 15]);
+        assert_eq!(
+            program.inputs_for(5).values().collect::<Vec<_>>(),
+            vec![7, 10, 15]
+        );
 
-        let mut for_8 = program.inputs_for(8);
-        for_8.sort_unstable();
-        assert_eq!(for_8, vec![9, 12]);
+        assert_eq!(
+            program.inputs_for(8).values().collect::<Vec<_>>(),
+            vec![9, 12]
+        );
     }
 }

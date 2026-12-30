@@ -1,3 +1,5 @@
+use crate::span::Span;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operation {
     Add(i64),
@@ -21,6 +23,16 @@ impl Operation {
         match self {
             Operation::Add(n) => acc + n,
             Operation::Reflect(n) => n - acc,
+        }
+    }
+
+    pub fn apply_span(self, span: Span) -> Span {
+        let start = self.apply(span.start());
+        let end = self.apply(span.end());
+
+        match self {
+            Operation::Add(_) => Span::new(start, end).unwrap(),
+            Operation::Reflect(_) => Span::new(end + 1, start + 1).unwrap(),
         }
     }
 
@@ -90,5 +102,27 @@ mod tests {
 
         let reflect = Operation::Reflect(93);
         assert_eq!(reflect.inverse().apply(reflect.apply(11)), 11);
+    }
+
+    #[test]
+    fn apply_span_add() {
+        let span = Span::new(2, 5).unwrap();
+        assert_eq!(Operation::Add(3).apply_span(span), Span::new(5, 8).unwrap());
+        assert_eq!(
+            Operation::Add(-8).apply_span(span),
+            Span::new(-6, -3).unwrap()
+        );
+    }
+
+    #[test]
+    fn apply_span_reflect() {
+        let span = Span::new(2, 5).unwrap();
+        assert_eq!(
+            Operation::Reflect(10).apply_span(span),
+            Span::new(6, 9).unwrap()
+        );
+
+        let single = Span::single(5);
+        assert_eq!(Operation::Reflect(20).apply_span(single), Span::single(15));
     }
 }

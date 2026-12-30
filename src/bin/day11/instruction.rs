@@ -1,5 +1,6 @@
 use crate::condition::Condition;
 use crate::operation::Operation;
+use crate::span::Span;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Instruction {
@@ -31,14 +32,12 @@ impl Instruction {
         }
     }
 
-    pub fn inputs_for(self, output: i64) -> impl Iterator<Item = i64> {
-        let prev = self.operation.inverse().apply(output);
+    pub fn inputs_for(self, output: Span) -> impl Iterator<Item = Span> {
+        let prev = self.operation.inverse().apply_span(output);
+
         let candidates = match self.condition {
             None => [Some(prev), None],
-            Some(cond) => [
-                cond.matches(prev).then_some(prev),
-                (!cond.matches(output)).then_some(output),
-            ],
+            Some(condition) => [condition.matching(prev), condition.non_matching(output)],
         };
 
         candidates.into_iter().flatten()
@@ -92,42 +91,60 @@ mod tests {
         assert_eq!(instruction.apply(105), 105);
     }
 
-    fn sorted_inputs(instruction: Instruction, output: i64) -> Vec<i64> {
+    fn sorted_inputs(instruction: Instruction, output: Span) -> Vec<Span> {
         let mut inputs: Vec<_> = instruction.inputs_for(output).collect();
-        inputs.sort_unstable();
+        inputs.sort_unstable_by_key(|span| span.start());
         inputs
     }
 
     #[test]
     fn inputs_for_unconditional() {
         let add = Instruction::new(Operation::Add(3), None);
-        assert_eq!(sorted_inputs(add, 10), vec![7]);
+        assert_eq!(
+            sorted_inputs(add, Span::new(10, 15).unwrap()),
+            vec![Span::new(7, 12).unwrap()]
+        );
 
         let reflect = Instruction::new(Operation::Reflect(20), None);
-        assert_eq!(sorted_inputs(reflect, 5), vec![15]);
+        assert_eq!(
+            sorted_inputs(reflect, Span::new(5, 8).unwrap()),
+            vec![Span::new(13, 16).unwrap()]
+        );
     }
 
     #[test]
     fn inputs_for_conditional_both_branches() {
         let instruction = Instruction::new(Operation::Reflect(15), Some(Condition::GreaterThan(8)));
-        assert_eq!(sorted_inputs(instruction, 5), vec![5, 10]);
+        assert_eq!(
+            sorted_inputs(instruction, Span::new(5, 7).unwrap()),
+            vec![Span::new(5, 7).unwrap(), Span::new(9, 11).unwrap()]
+        );
     }
 
     #[test]
     fn inputs_for_conditional_only_ran() {
         let instruction = Instruction::new(Operation::Add(3), Some(Condition::LessThan(10)));
-        assert_eq!(sorted_inputs(instruction, 5), vec![2]);
+        assert_eq!(
+            sorted_inputs(instruction, Span::new(5, 8).unwrap()),
+            vec![Span::new(2, 5).unwrap()]
+        );
     }
 
     #[test]
     fn inputs_for_conditional_only_skipped() {
         let instruction = Instruction::new(Operation::Add(3), Some(Condition::LessThan(10)));
-        assert_eq!(sorted_inputs(instruction, 15), vec![15]);
+        assert_eq!(
+            sorted_inputs(instruction, Span::new(15, 20).unwrap()),
+            vec![Span::new(15, 20).unwrap()]
+        );
     }
 
     #[test]
     fn inputs_for_conditional_impossible_output() {
         let instruction = Instruction::new(Operation::Add(-3), Some(Condition::LessThan(10)));
-        assert_eq!(sorted_inputs(instruction, 8), Vec::<i64>::new());
+        assert_eq!(
+            sorted_inputs(instruction, Span::new(7, 10).unwrap()),
+            Vec::<Span>::new()
+        );
     }
 }

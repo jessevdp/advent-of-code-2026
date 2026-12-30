@@ -2,6 +2,8 @@ mod condition;
 mod instruction;
 mod operation;
 mod program;
+mod span;
+mod span_set;
 
 use aoc::runner;
 use program::Program;
@@ -48,8 +50,7 @@ acc = acc + -359";
 
     #[test]
     fn inputs_for_matches_example_location_ids() {
-        let mut inputs = Program::parse(EXAMPLE).inputs_for(2026);
-        inputs.sort_unstable();
+        let inputs: Vec<_> = Program::parse(EXAMPLE).inputs_for(2026).values().collect();
 
         assert_eq!(
             inputs,
