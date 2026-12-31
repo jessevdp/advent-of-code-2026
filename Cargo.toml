@@ -14,9 +14,5 @@ rustc-hash = "2.1.5"
 divan = "0.1.21"
 
 [[bench]]
-name = "day10"
-harness = false
-
-[[bench]]
-name = "day11"
+name = "all"
 harness = false
