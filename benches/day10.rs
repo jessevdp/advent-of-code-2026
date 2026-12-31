@@ -1,7 +1,4 @@
-#[path = "../src/bin/day10/main.rs"]
-#[allow(dead_code, unused_imports)]
-mod day10;
-
+use aoc::solutions::day10;
 use divan::AllocProfiler;
 
 #[global_allocator]
