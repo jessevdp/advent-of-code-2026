@@ -36,11 +36,7 @@ impl Instruction {
         let inverse = self.operation.inverse();
         match self.condition {
             None => output.apply(inverse),
-            Some(condition) => {
-                let skipped = output.non_matching(condition);
-                let ran = output.apply(inverse).matching(condition);
-                ran.merge(&skipped)
-            }
+            Some(condition) => output.apply_if(inverse, condition),
         }
     }
 }

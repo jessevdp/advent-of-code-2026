@@ -31,51 +31,49 @@ impl SpanSet {
         self
     }
 
-    pub fn matching(&self, condition: Condition) -> Self {
-        let spans = self
+    pub fn apply_if(&self, operation: Operation, condition: Condition) -> Self {
+        let skipped = self
             .spans
             .iter()
-            .filter_map(|span| condition.matching(*span))
-            .collect();
+            .filter_map(|span| condition.non_matching(*span));
 
-        Self { spans }
-    }
-
-    pub fn non_matching(&self, condition: Condition) -> Self {
-        let spans = self
+        let ran = self
             .spans
             .iter()
-            .filter_map(|span| condition.non_matching(*span))
-            .collect();
+            .filter_map(|span| condition.matching(operation.apply_span(*span)));
 
-        Self { spans }
-    }
+        let capacity = self.spans.len() * 2;
 
-    pub fn merge(&self, other: &Self) -> Self {
-        let mut merged = Vec::<Span>::with_capacity(self.spans.len() + other.spans.len());
-
-        let mut a = self.spans.iter().copied().peekable();
-        let mut b = other.spans.iter().copied().peekable();
-
-        while let Some(span) = match (a.peek(), b.peek()) {
-            (Some(_), None) => a.next(),
-            (None, Some(_)) => b.next(),
-            (Some(span_a), Some(span_b)) if span_a.start() < span_b.start() => a.next(),
-            (Some(_), Some(_)) => b.next(),
-            _ => None,
-        } {
-            if let Some(prev) = merged.last_mut()
-                && span.start() <= prev.end()
-            {
-                let start = prev.start();
-                let end = prev.end().max(span.end());
-                *prev = Span::new(start, end).unwrap();
-            } else {
-                merged.push(span);
+        match (condition, operation) {
+            (Condition::LessThan(_), Operation::Add(_)) => Self::stitch(ran, skipped, capacity),
+            (Condition::LessThan(_), Operation::Reflect(_)) => {
+                Self::stitch(ran.rev(), skipped, capacity)
+            }
+            (Condition::GreaterThan(_), Operation::Add(_)) => Self::stitch(skipped, ran, capacity),
+            (Condition::GreaterThan(_), Operation::Reflect(_)) => {
+                Self::stitch(skipped, ran.rev(), capacity)
             }
         }
+    }
 
-        Self { spans: merged }
+    fn stitch(
+        left: impl Iterator<Item = Span>,
+        mut right: impl Iterator<Item = Span>,
+        capacity: usize,
+    ) -> Self {
+        let mut spans = Vec::with_capacity(capacity);
+        spans.extend(left);
+        if let Some(first) = right.next() {
+            if let Some(prev) = spans.last_mut()
+                && first.start() == prev.end()
+            {
+                *prev = Span::new(prev.start(), first.end()).unwrap();
+            } else {
+                spans.push(first);
+            }
+        }
+        spans.extend(right);
+        Self { spans }
     }
 
     #[cfg(test)]
@@ -144,79 +142,71 @@ mod tests {
     }
 
     #[test]
-    fn matching_less_than() {
-        let input = set(vec![span(1, 4), span(7, 12), span(15, 18)]);
+    fn apply_if_add_stitches_branches() {
+        let input = set(vec![span(1, 4), span(6, 13), span(15, 19)]);
         assert_eq!(
-            input.matching(Condition::LessThan(10)).spans(),
-            &[span(1, 4), span(7, 10)]
+            input
+                .apply_if(Operation::Add(-3), Condition::LessThan(10))
+                .spans(),
+            &[span(-2, 1), span(3, 13), span(15, 19)]
         );
     }
 
     #[test]
-    fn matching_greater_than() {
-        let input = set(vec![span(1, 4), span(7, 12), span(15, 18)]);
+    fn apply_if_reflect_keeps_sorted_order() {
+        let input = set(vec![span(2, 4), span(5, 7)]);
         assert_eq!(
-            input.matching(Condition::GreaterThan(10)).spans(),
-            &[span(11, 12), span(15, 18)]
+            input
+                .apply_if(Operation::Reflect(15), Condition::GreaterThan(8))
+                .spans(),
+            &[span(2, 4), span(5, 7), span(9, 11), span(12, 14)]
         );
     }
 
     #[test]
-    fn non_matching_less_than() {
-        let input = set(vec![span(1, 4), span(7, 12), span(15, 18)]);
+    fn apply_if_reflect_stitches_at_threshold() {
+        let input = set(vec![span(2, 9), span(10, 12)]);
         assert_eq!(
-            input.non_matching(Condition::LessThan(10)).spans(),
-            &[span(10, 12), span(15, 18)]
+            input
+                .apply_if(Operation::Reflect(15), Condition::LessThan(10))
+                .spans(),
+            &[span(4, 6), span(7, 12)]
         );
     }
 
     #[test]
-    fn non_matching_greater_than() {
-        let input = set(vec![span(1, 4), span(7, 12), span(15, 18)]);
+    fn apply_if_only_ran_or_only_skipped() {
+        let only_ran = set(vec![span(5, 8)]);
         assert_eq!(
-            input.non_matching(Condition::GreaterThan(10)).spans(),
-            &[span(1, 4), span(7, 11)]
+            only_ran
+                .apply_if(Operation::Add(-3), Condition::LessThan(10))
+                .spans(),
+            &[span(2, 5)]
+        );
+
+        let only_skipped = set(vec![span(15, 20)]);
+        assert_eq!(
+            only_skipped
+                .apply_if(Operation::Add(-3), Condition::LessThan(10))
+                .spans(),
+            &[span(15, 20)]
         );
     }
 
     #[test]
-    fn merge_disjoint() {
-        let a = set(vec![span(1, 3), span(10, 12)]);
-        let b = set(vec![span(5, 8), span(15, 18)]);
+    fn apply_if_empty_or_impossible() {
         assert_eq!(
-            a.merge(&b).spans(),
-            &[span(1, 3), span(5, 8), span(10, 12), span(15, 18)]
+            set(vec![])
+                .apply_if(Operation::Add(-3), Condition::LessThan(10))
+                .spans(),
+            &[]
         );
-    }
 
-    #[test]
-    fn merge_adjacent() {
-        let a = set(vec![span(1, 4), span(10, 12)]);
-        let b = set(vec![span(4, 7), span(7, 10)]);
-        assert_eq!(a.merge(&b).spans(), &[span(1, 12)]);
-    }
-
-    #[test]
-    fn merge_overlapping() {
-        let a = set(vec![span(2, 6), span(10, 15)]);
-        let b = set(vec![span(4, 9), span(12, 18)]);
-        assert_eq!(a.merge(&b).spans(), &[span(2, 9), span(10, 18)]);
-    }
-
-    #[test]
-    fn merge_contained() {
-        let a = set(vec![span(2, 9)]);
-        let b = set(vec![span(3, 5), span(6, 8)]);
-        assert_eq!(a.merge(&b).spans(), &[span(2, 9)]);
-        assert_eq!(b.merge(&a).spans(), &[span(2, 9)]);
-    }
-
-    #[test]
-    fn merge_with_empty() {
-        let a = set(vec![span(2, 5), span(8, 10)]);
-        let empty = set(vec![]);
-        assert_eq!(a.merge(&empty).spans(), &[span(2, 5), span(8, 10)]);
-        assert_eq!(empty.merge(&a).spans(), &[span(2, 5), span(8, 10)]);
-        assert_eq!(empty.merge(&empty).spans(), &[]);
+        assert_eq!(
+            set(vec![span(7, 10)])
+                .apply_if(Operation::Add(3), Condition::LessThan(10))
+                .spans(),
+            &[]
+        );
     }
 }

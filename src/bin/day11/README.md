@@ -264,7 +264,23 @@ Now I just have two already-sorted `SpanSet`s. Combining them back into one stit
 
 That drops part 2 from ~4.1 ms down to ~1.5 ms — nearly 3× faster.
 
+### No Merging Either
+
+Looking closer at `if` instructions, I don't actually need to merge the two branches at all.
+
+Both branches are filtered by the same condition:
+
+- For `acc < 10`, every span in `ran` is strictly `< 10`, and every span in `skipped` is strictly `>= 10`.
+- For `acc > 10`, every span in `skipped` is strictly `<= 10`, and every span in `ran` is strictly `> 10`.
+
+The two sides can never overlap or interleave. One entire branch always sits strictly to the left of the other, and the only place two spans can ever touch is the single seam right at the condition threshold.
+
+So instead of collecting `ran` and `skipped` into temporary `Vec`s and merging them element by element, I just stream the left branch straight into the new `SpanSet`, check whether the first span of the right branch touches the last span of the left, and stream the rest of the right branch after it.
+
+That cuts the intermediate allocations completely and drops part 2 under a millisecond (~847 µs).
+
 | Version | Part 2 | Allocs | Grows | Total churned | Peak live |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Baseline (sort + stitch) | 4.11 ms | 356 | 804 | 29.17 MB | 6.30 MB |
 | `SpanSet` ops + merge | 1.48 ms | 275 | 479 | 19.06 MB | 4.14 MB |
+| Seam stitch (no merge, no temp `Vec`s) | 847 µs | 94 | 6 | 11.21 MB | 4.21 MB |
