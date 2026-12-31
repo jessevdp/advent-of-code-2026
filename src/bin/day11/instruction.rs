@@ -1,6 +1,6 @@
 use crate::condition::Condition;
 use crate::operation::Operation;
-use crate::span::Span;
+use crate::span_set::SpanSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Instruction {
@@ -32,21 +32,31 @@ impl Instruction {
         }
     }
 
-    pub fn inputs_for(self, output: Span) -> impl Iterator<Item = Span> {
-        let prev = self.operation.inverse().apply_span(output);
-
-        let candidates = match self.condition {
-            None => [Some(prev), None],
-            Some(condition) => [condition.matching(prev), condition.non_matching(output)],
-        };
-
-        candidates.into_iter().flatten()
+    pub fn inputs_for(self, output: SpanSet) -> SpanSet {
+        let inverse = self.operation.inverse();
+        match self.condition {
+            None => output.apply(inverse),
+            Some(condition) => {
+                let skipped = output.non_matching(condition);
+                let ran = output.apply(inverse).matching(condition);
+                ran.merge(&skipped)
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::span::Span;
+
+    fn span(start: i64, end: i64) -> Span {
+        Span::new(start, end).unwrap()
+    }
+
+    fn set(spans: Vec<Span>) -> SpanSet {
+        SpanSet::from_sorted(spans)
+    }
 
     #[test]
     fn parse_unconditional() {
@@ -91,24 +101,21 @@ mod tests {
         assert_eq!(instruction.apply(105), 105);
     }
 
-    fn sorted_inputs(instruction: Instruction, output: Span) -> Vec<Span> {
-        let mut inputs: Vec<_> = instruction.inputs_for(output).collect();
-        inputs.sort_unstable_by_key(|span| span.start());
-        inputs
-    }
-
     #[test]
     fn inputs_for_unconditional() {
         let add = Instruction::new(Operation::Add(3), None);
         assert_eq!(
-            sorted_inputs(add, Span::new(10, 15).unwrap()),
-            vec![Span::new(7, 12).unwrap()]
+            add.inputs_for(set(vec![span(10, 15), span(20, 22)]))
+                .spans(),
+            &[span(7, 12), span(17, 19)]
         );
 
         let reflect = Instruction::new(Operation::Reflect(20), None);
         assert_eq!(
-            sorted_inputs(reflect, Span::new(5, 8).unwrap()),
-            vec![Span::new(13, 16).unwrap()]
+            reflect
+                .inputs_for(set(vec![span(5, 8), span(10, 12)]))
+                .spans(),
+            &[span(9, 11), span(13, 16)]
         );
     }
 
@@ -116,8 +123,8 @@ mod tests {
     fn inputs_for_conditional_both_branches() {
         let instruction = Instruction::new(Operation::Reflect(15), Some(Condition::GreaterThan(8)));
         assert_eq!(
-            sorted_inputs(instruction, Span::new(5, 7).unwrap()),
-            vec![Span::new(5, 7).unwrap(), Span::new(9, 11).unwrap()]
+            instruction.inputs_for(set(vec![span(5, 7)])).spans(),
+            &[span(5, 7), span(9, 11)]
         );
     }
 
@@ -125,8 +132,8 @@ mod tests {
     fn inputs_for_conditional_only_ran() {
         let instruction = Instruction::new(Operation::Add(3), Some(Condition::LessThan(10)));
         assert_eq!(
-            sorted_inputs(instruction, Span::new(5, 8).unwrap()),
-            vec![Span::new(2, 5).unwrap()]
+            instruction.inputs_for(set(vec![span(5, 8)])).spans(),
+            &[span(2, 5)]
         );
     }
 
@@ -134,17 +141,24 @@ mod tests {
     fn inputs_for_conditional_only_skipped() {
         let instruction = Instruction::new(Operation::Add(3), Some(Condition::LessThan(10)));
         assert_eq!(
-            sorted_inputs(instruction, Span::new(15, 20).unwrap()),
-            vec![Span::new(15, 20).unwrap()]
+            instruction.inputs_for(set(vec![span(15, 20)])).spans(),
+            &[span(15, 20)]
         );
     }
 
     #[test]
     fn inputs_for_conditional_impossible_output() {
         let instruction = Instruction::new(Operation::Add(-3), Some(Condition::LessThan(10)));
+        assert_eq!(instruction.inputs_for(set(vec![span(7, 10)])).spans(), &[]);
+    }
+
+    #[test]
+    fn inputs_for_conditional_stitches_branches() {
+        let instruction = Instruction::new(Operation::Add(3), Some(Condition::LessThan(10)));
+        let input = set(vec![span(1, 4), span(6, 13), span(15, 19)]);
         assert_eq!(
-            sorted_inputs(instruction, Span::new(7, 10).unwrap()),
-            Vec::<Span>::new()
+            instruction.inputs_for(input).spans(),
+            &[span(-2, 1), span(3, 13), span(15, 19)]
         );
     }
 }

@@ -29,11 +29,7 @@ impl Program {
         let mut current = SpanSet::single(output);
 
         for &instruction in self.instructions.iter().rev() {
-            let mut next = Vec::new();
-            for &span in current.spans() {
-                next.extend(instruction.inputs_for(span));
-            }
-            current = SpanSet::from_spans(next);
+            current = instruction.inputs_for(current);
         }
 
         current

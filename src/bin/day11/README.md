@@ -228,3 +228,43 @@ Undo: acc = 15 - acc if acc > 8
 ```
 
 That works on the real input — part 2 finishes in ~4.1 ms!
+
+### No More Constant Sorting
+
+4.1 ms is already plenty fast, but in this first version I transform each `Span` one by one, throw the results into a `Vec`, sort them, and stitch neighbors back together after every instruction.
+
+But why am I sorting at all?
+
+Think of a `SpanSet` not as a bag of random spans, but as one giant range with irregular gaps. Every unconditional operation keeps that order intact across the whole `SpanSet` at once:
+
+- `Add(n)` shifts every span by `n` — the whole `SpanSet` stays sorted.
+- `Reflect(n)` mirrors the whole number line around `n / 2`, so every span moves to `[n - end, n - start]` and the spans end up in reverse order. Reverse the `SpanSet` and it's sorted again.
+
+Even on an `if` instruction, both branches stay sorted on their own:
+
+```text
+Start
+  [1, 3]   [6, 12]   [15, 18]
+
+Undo: acc = acc + 3 if acc < 10
+  if it ran:
+    shift whole set (- 3):  [-2, 0]   [3, 9]   [12, 15]
+    keep acc < 10:          [-2, 0]   [3, 9]
+
+  if skipped:
+    keep acc >= 10:         [10, 12]  [15, 18]
+
+  merge the two sorted sets:
+    ran:      [-2, 0]   [3, 9]
+    skipped:                     [10, 12]   [15, 18]
+    merged:   [-2, 0]   [3, 12]             [15, 18]
+```
+
+Now I just have two already-sorted `SpanSet`s. Combining them back into one stitched `SpanSet` just means walking through both lists together once, stitching whenever two spans touch. Zero sorting.
+
+That drops part 2 from ~4.1 ms down to ~1.5 ms — nearly 3× faster.
+
+| Version | Part 2 | Allocs | Grows | Total churned | Peak live |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline (sort + stitch) | 4.11 ms | 356 | 804 | 29.17 MB | 6.30 MB |
+| `SpanSet` ops + merge | 1.48 ms | 275 | 479 | 19.06 MB | 4.14 MB |
