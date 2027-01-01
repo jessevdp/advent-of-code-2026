@@ -1,9 +1,7 @@
 mod path;
-mod reachable;
-mod search;
-mod shortest_path;
+#[cfg(test)]
+mod test_graphs;
+mod weighted;
 
 pub use path::Path;
-pub use reachable::reachable;
-pub use search::search;
-pub use shortest_path::{shortest_path, shortest_path_with_heuristic};
+pub use weighted::{Weighted, WeightedWithHeuristic, weighted};

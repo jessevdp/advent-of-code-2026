@@ -22,7 +22,7 @@ impl<N> Clone for Path<N> {
 }
 
 impl<N> Path<N> {
-    pub(super) fn from_start(node: N) -> Self {
+    pub(in crate::pathfinding) fn from_start(node: N) -> Self {
         Self {
             step: Rc::new(Step {
                 node,
@@ -33,7 +33,7 @@ impl<N> Path<N> {
         }
     }
 
-    pub(super) fn extend(&self, node: N, edge_cost: usize) -> Self {
+    pub(in crate::pathfinding) fn extend(&self, node: N, edge_cost: usize) -> Self {
         Self {
             step: Rc::new(Step {
                 node,

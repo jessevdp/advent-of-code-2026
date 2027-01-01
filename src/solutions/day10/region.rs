@@ -120,11 +120,12 @@ impl Region {
 
         for shelter in self.shelters() {
             for target_dir in [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT] {
-                let paths = crate::pathfinding::reachable(shelter, |&point| {
+                let paths = crate::pathfinding::weighted(shelter, |&point| {
                     self.neighbors(point).map(move |neighbor| {
                         (neighbor, usize::from(point - neighbor == target_dir))
                     })
-                });
+                })
+                .reachable();
 
                 for path in paths {
                     let point = *path.end();

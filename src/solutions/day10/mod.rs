@@ -12,11 +12,10 @@ pub fn part1(input: &str) -> usize {
                 .robots()
                 .iter()
                 .map(|&robot| {
-                    crate::pathfinding::shortest_path(
-                        robot,
-                        |&point| region.neighbors(point).map(|p| (p, 1)),
-                        |&point| region.is_shelter(point),
-                    )
+                    crate::pathfinding::weighted(robot, |&point| {
+                        region.neighbors(point).map(|p| (p, 1))
+                    })
+                    .shortest_path(|&point| region.is_shelter(point))
                     .unwrap()
                     .cost()
                 })
@@ -30,27 +29,24 @@ fn solve_part2_region(region: &Region) -> (usize, usize) {
     let start: Vec<_> = region.robots().to_vec();
     let mut expanded = 0;
 
-    let path = crate::pathfinding::shortest_path_with_heuristic(
-        start,
-        |robots| {
-            expanded += 1;
-            [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
-                .map(|direction| {
-                    let positions = region.broadcast(robots, direction)?;
-                    Some((positions, 1))
-                })
-                .into_iter()
-                .flatten()
-        },
-        |robots| {
-            robots
-                .iter()
-                .map(|&point| min_counts[point].unwrap())
-                .fold(DirectionCounts::default(), DirectionCounts::max)
-                .total()
-        },
-        |robots| region.all_in_shelters(robots),
-    )
+    let path = crate::pathfinding::weighted(start, |robots| {
+        expanded += 1;
+        [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
+            .map(|direction| {
+                let positions = region.broadcast(robots, direction)?;
+                Some((positions, 1))
+            })
+            .into_iter()
+            .flatten()
+    })
+    .heuristic(|robots| {
+        robots
+            .iter()
+            .map(|&point| min_counts[point].unwrap())
+            .fold(DirectionCounts::default(), DirectionCounts::max)
+            .total()
+    })
+    .shortest_path(|robots| region.all_in_shelters(robots))
     .unwrap();
 
     (path.cost(), expanded)

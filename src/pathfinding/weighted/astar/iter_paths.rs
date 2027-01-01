@@ -5,9 +5,9 @@ use std::hash::{Hash, Hasher};
 
 use rustc_hash::FxHashMap;
 
-use super::Path;
+use crate::pathfinding::Path;
 
-pub fn search<N, IN>(
+pub(in crate::pathfinding::weighted) fn iter_paths<N, IN>(
     start: N,
     mut successors: impl FnMut(&N) -> IN,
     mut heuristic: impl FnMut(&N) -> usize,
@@ -106,38 +106,5 @@ impl<N> Ord for Entry<N> {
             .estimated_total
             .cmp(&self.estimated_total)
             .then_with(|| self.path.cost().cmp(&other.path.cost()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn search_yields_start_first_with_zero_cost() {
-        let mut iter = search('A', |_| Vec::<(char, usize)>::new(), |_| 0);
-
-        let first = iter.next().unwrap();
-        assert_eq!(first.end(), &'A');
-        assert_eq!(first.cost(), 0);
-        assert_eq!(first.to_vec(), vec!['A']);
-        assert!(iter.next().is_none());
-    }
-
-    #[test]
-    fn search_uses_heuristic_to_steer_toward_goal() {
-        let mut expanded = 0;
-        let successors = |&node: &isize| {
-            expanded += 1;
-            vec![(node - 1, 1), (node + 1, 1)]
-        };
-
-        let found = search(0_isize, successors, |&n| (5 - n).unsigned_abs())
-            .find(|path| *path.end() == 5)
-            .unwrap();
-
-        assert_eq!(found.to_vec(), vec![0, 1, 2, 3, 4, 5]);
-        assert_eq!(found.cost(), 5);
-        assert_eq!(expanded, 5);
     }
 }
