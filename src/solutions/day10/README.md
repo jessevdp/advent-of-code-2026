@@ -200,3 +200,72 @@ On part 2, the main search already only built one path at the end, so the gain i
 | Allocs | 713,705 | 700,333 | -1.9% |
 | Grows | 312 | 288 | -7.7% |
 
+#### Unweighted Searches
+
+In both parts of Day 10, every move costs 1 — yet we were still pushing states through a `BinaryHeap` built for graphs where edges have different weights.
+
+When every step has the same cost, we can drop the heap altogether:
+
+- **Without a heuristic (part 1):** a plain `VecDeque` (classic BFS) is enough. Because every step adds 1, states are discovered in exact distance order, so there's nothing to sort.
+- **With a heuristic (part 2):** a state's priority (`cost + heuristic`) is always a small whole number — at most a few hundred here. Instead of a `BinaryHeap` shuffling elements around on every push and pop, we can keep a list of buckets (`Vec<Vec<...>>`), one bucket per priority. Pushing just appends to `buckets[priority]`, and popping just takes from the lowest non-empty bucket.
+
+On part 1, switching to `VecDeque` BFS cut another 17%:
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 63.0 µs | 52.3 µs | -17.0% |
+| Peak live | 122.7 KB | 122.6 KB | -0.1% |
+| Total churned | 395.6 KB | 393.9 KB | -0.4% |
+| Allocs | 176 | 176 | — |
+| Grows | 170 | 171 | +0.6% |
+
+On part 2, switching to the bucket queue cut runtime by 22%. Memory and allocations ticked up slightly because the bucket queue visits tied priorities in a different order and expands ~4.7k more states:
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 48.2 ms | 37.4 ms | -22.4% |
+| States | 174,896 | 179,596 | +2.7% |
+| Peak live | 15.8 MB | 17.3 MB | +9.7% |
+| Total churned | 61.6 MB | 68.6 MB | +11.3% |
+| Allocs | 700,333 | 719,247 | +2.7% |
+| Grows | 288 | 1,085 | +276.7% |
+
+#### Polishing `aoc::pathfinding`
+
+I didn't need all of these variations just for Day 10, but I wanted to keep a nice generic pathfinding module in `aoc` — and it was fun polishing up a fast version of every combination instead of hacking together only the two Day 10 uses.
+
+```rust
+// Unweighted BFS (cost only)
+unweighted(start, |p| neighbors(p)).shortest_cost(|p| is_goal(p));
+
+// Unweighted A* (bucket queue)
+unweighted(start, |p| neighbors(p))
+    .heuristic(|p| estimate(p))
+    .shortest_path(|p| is_goal(p));
+
+// Weighted Dijkstra flood-fill (cost only)
+weighted(start, |p| weighted_neighbors(p)).reachable_costs();
+```
+
+```text
+weighted(start, next)
+ └─ Weighted
+     ├─ .heuristic(h) ─► WeightedWithHeuristic
+     │    ├─ .shortest_cost(goal) ──┐
+     │    └─ .shortest_path(goal) ──┤
+     ├─ .shortest_cost(goal) ───────┼─► astar::find_goal
+     ├─ .shortest_path(goal) ───────┘
+     ├─ .reachable()         ─────────► astar::iter_paths
+     └─ .reachable_costs()   ─────────► astar::iter_costs
+
+unweighted(start, next)
+ └─ Unweighted
+     ├─ .heuristic(h) ─► UnweightedWithHeuristic
+     │    ├─ .shortest_cost(goal) ──┐
+     │    └─ .shortest_path(goal) ──┴─► astar::find_goal
+     ├─ .shortest_cost(goal) ───────┐
+     ├─ .shortest_path(goal) ───────┴─► bfs::find_goal
+     ├─ .reachable()         ─────────► bfs::iter_paths
+     └─ .reachable_costs()   ─────────► bfs::iter_costs
+```
+

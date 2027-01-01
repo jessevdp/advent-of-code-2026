@@ -12,12 +12,10 @@ pub fn part1(input: &str) -> usize {
                 .robots()
                 .iter()
                 .map(|&robot| {
-                    crate::pathfinding::weighted(robot, |&point| {
-                        region.neighbors(point).map(|p| (p, 1))
-                    })
-                    .shortest_cost(|&point| region.is_shelter(point))
-                    .unwrap()
-                    .cost
+                    crate::pathfinding::unweighted(robot, |&point| region.neighbors(point))
+                        .shortest_cost(|&point| region.is_shelter(point))
+                        .unwrap()
+                        .cost
                 })
                 .sum::<usize>()
         })
@@ -29,13 +27,10 @@ fn solve_part2_region(region: &Region) -> (usize, usize) {
     let start: Vec<_> = region.robots().to_vec();
     let mut expanded = 0;
 
-    let reached = crate::pathfinding::weighted(start, |robots| {
+    let reached = crate::pathfinding::unweighted(start, |robots| {
         expanded += 1;
         [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
-            .map(|direction| {
-                let positions = region.broadcast(robots, direction)?;
-                Some((positions, 1))
-            })
+            .map(|direction| region.broadcast(robots, direction))
             .into_iter()
             .flatten()
     })
