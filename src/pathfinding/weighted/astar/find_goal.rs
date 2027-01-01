@@ -1,8 +1,7 @@
 use std::collections::BinaryHeap;
 use std::hash::Hash;
 
-use crate::pathfinding::Path;
-use crate::pathfinding::search_tree::SearchTree;
+use crate::pathfinding::search_tree::{NodeId, SearchTree};
 
 use super::entry::Entry;
 
@@ -11,7 +10,7 @@ pub(in crate::pathfinding::weighted) fn find_goal<N, IN>(
     mut successors: impl FnMut(&N) -> IN,
     mut heuristic: impl FnMut(&N) -> usize,
     mut is_goal: impl FnMut(&N) -> bool,
-) -> Option<Path<N>>
+) -> Option<(SearchTree<N>, NodeId)>
 where
     N: Eq + Hash,
     IN: IntoIterator<Item = (N, usize)>,
@@ -28,7 +27,7 @@ where
         }
 
         if is_goal(tree.node(id)) {
-            return Some(tree.into_path(id));
+            return Some((tree, id));
         }
 
         for (next_node, edge_cost) in successors(tree.node(id)) {

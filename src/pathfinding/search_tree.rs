@@ -1,7 +1,7 @@
 use std::hash::Hash;
 
 use crate::collections::IndexMap;
-use crate::pathfinding::Path;
+use crate::pathfinding::{Path, Reached};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct NodeId {
@@ -72,6 +72,16 @@ impl<N> SearchTree<N> {
             let (node, record) = slots[id.index].take().unwrap();
             path.extend(node, record.cost - path.cost())
         })
+    }
+
+    pub(crate) fn into_reached(self, goal: NodeId) -> Reached<N> {
+        let mut entries = self.nodes.into_entries();
+        assert!(goal.index < entries.len(), "valid NodeId");
+        let (node, record) = entries.swap_remove(goal.index);
+        Reached {
+            node,
+            cost: record.cost,
+        }
     }
 
     pub(crate) fn node(&self, id: NodeId) -> &N {
@@ -200,5 +210,25 @@ mod tests {
         let tree = SearchTree::new('A');
 
         tree.into_path(NodeId { index: 1 });
+    }
+
+    #[test]
+    fn into_reached_moves_goal_node_and_cost_without_clone() {
+        let (mut tree, start) = SearchTree::with_start(NonCloneNode(0));
+        let n1 = tree.relax(NonCloneNode(1), 2, start).unwrap();
+        let n2 = tree.relax(NonCloneNode(2), 5, n1).unwrap();
+
+        let reached = tree.into_reached(n2);
+
+        assert_eq!(reached.node, NonCloneNode(2));
+        assert_eq!(reached.cost, 5);
+    }
+
+    #[test]
+    #[should_panic(expected = "valid NodeId")]
+    fn into_reached_panics_on_invalid_id() {
+        let tree = SearchTree::new('A');
+
+        tree.into_reached(NodeId { index: 1 });
     }
 }

@@ -1,6 +1,6 @@
 use std::hash::Hash;
 
-use crate::pathfinding::Path;
+use crate::pathfinding::{Path, Reached};
 
 use super::super::astar;
 use super::WeightedWithHeuristic;
@@ -38,6 +38,15 @@ impl<N, S> Weighted<N, S> {
         IN: IntoIterator<Item = (N, usize)>,
     {
         self.heuristic(|_| 0).shortest_path(is_goal)
+    }
+
+    pub fn shortest_cost<IN>(self, is_goal: impl FnMut(&N) -> bool) -> Option<Reached<N>>
+    where
+        N: Eq + Hash,
+        S: FnMut(&N) -> IN,
+        IN: IntoIterator<Item = (N, usize)>,
+    {
+        self.heuristic(|_| 0).shortest_cost(is_goal)
     }
 }
 
@@ -167,5 +176,72 @@ mod tests {
         let ids: Vec<usize> = path.iter().map(|n| n.0).collect();
         assert_eq!(ids, vec![0, 1, 2, 3]);
         assert_eq!(path.cost(), 6);
+    }
+
+    #[test]
+    fn shortest_cost_returns_zero_when_start_is_goal() {
+        let reached = weighted('A', empty).shortest_cost(|&n| n == 'A').unwrap();
+
+        assert_eq!(reached.node, 'A');
+        assert_eq!(reached.cost, 0);
+    }
+
+    #[test]
+    fn shortest_cost_finds_cheapest_weighted_cost() {
+        let reached = weighted('A', shortcut)
+            .shortest_cost(|&n| n == 'C')
+            .unwrap();
+
+        assert_eq!(reached.node, 'C');
+        assert_eq!(reached.cost, 7);
+    }
+
+    #[test]
+    fn shortest_cost_returns_none_when_unreachable() {
+        assert!(
+            weighted('A', dead_end)
+                .shortest_cost(|&n| n == 'Z')
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn shortest_cost_updates_when_cheaper_route_to_seen_node_is_found() {
+        let reached = weighted('A', relax_seen)
+            .shortest_cost(|&n| n == 'D')
+            .unwrap();
+
+        assert_eq!(reached.node, 'D');
+        assert_eq!(reached.cost, 4);
+    }
+
+    #[test]
+    fn shortest_cost_stops_at_nearest_goal() {
+        let reached = weighted('A', multi_goal)
+            .shortest_cost(|&n| n == 'B' || n == 'D')
+            .unwrap();
+
+        assert_eq!(reached.node, 'D');
+        assert_eq!(reached.cost, 3);
+    }
+
+    #[test]
+    fn shortest_cost_prefers_zero_cost_detour() {
+        let reached = weighted('A', zero_cost_edges)
+            .shortest_cost(|&n| n == 'D')
+            .unwrap();
+
+        assert_eq!(reached.node, 'D');
+        assert_eq!(reached.cost, 2);
+    }
+
+    #[test]
+    fn shortest_cost_accepts_non_clone_nodes() {
+        let reached = weighted(NonCloneNode(0), non_clone_line)
+            .shortest_cost(|n| n.0 == 3)
+            .unwrap();
+
+        assert_eq!(reached.node, NonCloneNode(3));
+        assert_eq!(reached.cost, 6);
     }
 }
