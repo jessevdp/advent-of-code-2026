@@ -19,15 +19,14 @@ impl<N, S, H> WeightedWithHeuristic<N, S, H> {
         }
     }
 
-    pub fn shortest_path<IN>(self, mut is_goal: impl FnMut(&N) -> bool) -> Option<Path<N>>
+    pub fn shortest_path<IN>(self, is_goal: impl FnMut(&N) -> bool) -> Option<Path<N>>
     where
         N: Eq + Hash,
         S: FnMut(&N) -> IN,
         IN: IntoIterator<Item = (N, usize)>,
         H: FnMut(&N) -> usize,
     {
-        astar::iter_paths(self.start, self.successors, self.heuristic)
-            .find(|path| is_goal(path.end()))
+        astar::find_goal(self.start, self.successors, self.heuristic, is_goal)
     }
 }
 

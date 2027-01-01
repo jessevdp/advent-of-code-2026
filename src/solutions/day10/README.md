@@ -75,7 +75,9 @@ The longest distance from any robot to its shelter becomes the heuristic for the
 
 Those precomputed distances also solve Part 1: just sum the distance for each robot's starting position. It might do slightly more work than single-target A\*, though on these maze-like grids that's probably negligible. That lets me drop the subgrids from Day 10 and replace the messy Part 1 code with a proper `Region` (a `Grid` of `Tile`s plus the robot positions) for both parts.
 
-### Performance
+## Performance (Round 1)
+
+### Mechanical Cleanups
 
 That exact-distance heuristic worked on the first try. Out of curiosity I also tried plain Manhattan distance (each robot to its own shelter) to see how it compares:
 
@@ -143,4 +145,31 @@ One catch: you can't just count the instructions along *one* shortest path. If a
 | `max(U) + max(D) + max(L) + max(R)` | 174,896 | 51.0 ms | 949,495 (63.6 MB) |
 
 That replaces `distances_to_shelters`, so I rebuilt Part 1 to just call `pathfinding::shortest_path` directly per robot (162.7 µs, 2,879 allocations / 302.2 KB).
+
+## Performance (Round 2)
+
+### Making Pathfinding Cheaper per State
+
+There are two ways to speed up a graph search: visit fewer states (a tighter heuristic), or spend less work per state. After the per-direction heuristic, part 2 still takes ~52 ms and makes almost a million allocations, mostly because our pathfinding module does more work than it needs to.
+
+#### Dropping Per-Node `Rc` Allocations
+
+Our original pathfinding module felt really clean: `reachable` and `shortest_path` both reused the exact same `search()` iterator.
+
+Inside `search()`, each step in a `Path` lived in its own `Rc` pointing to its parent step. That works well for `reachable`: because it yields a `Path` on every step, wrapping each step in an `Rc` lets it hand out paths without copying the whole route or requiring `Clone` on nodes.
+
+For `shortest_path`, though, we only ever return one path at the end. Running it through `search()` still meant a separate `Rc` heap allocation for every single node the search discovered — hundreds of thousands of tiny allocations thrown away the moment we find the goal.
+
+To avoid that, I built a custom `IndexMap` inspired by the [`indexmap`](https://crates.io/crates/indexmap) crate (with AI coaching me through writing an open-addressing hash table from scratch — can't take credit for the design, though I'm learning a lot). Each discovered node now lives once in a flat `Vec`, so the priority queue and parent links only pass around cheap `usize` indices, and we only follow those parent links to build a `Path` once we reach the goal.
+
+Turns out those `Rc` allocations weren't the main bottleneck on wall time — part 2 only got 3% faster. Still, dropping ~235k allocations and 3 MB of peak memory is a nice cleanup:
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 52.1 ms | 50.5 ms | -3.1% |
+| States | 174,896 | 174,896 | — |
+| Peak live | 18.9 MB | 15.8 MB | -16.4% |
+| Total churned | 64.5 MB | 62.0 MB | -3.9% |
+| Allocs | 949,495 | 713,705 | -24.8% |
+| Grows | 222 | 312 | +40.5% |
 

@@ -13,10 +13,10 @@ Solutions in Rust, learning the language as I go.
 | [Day 7: Lava Flows](src/solutions/day07) | 🟢 | | 461 µs | 511 KB / 1.70 MB (11,803) | | |
 | [Day 8: Word Pass](src/solutions/day08) | 🟢 | 🟡 | 240 ns | 88 B / 88 B (3) | 740 ns | 88 B / 88 B (3) |
 | [Day 9: Peaceful Parlor](src/solutions/day09) | 🟢 | 🟢 | 918 µs | 1.48 MB / 1.52 MB (6) | 1.48 ms | 1.48 MB / 1.88 MB (3,720) |
-| [Day 10: Icy Expanse](src/solutions/day10) | 🟢 | 🟢 | 103 µs | 110 KB / 349 KB (2,879) | 52.1 ms | 18.9 MB / 64.5 MB (949,495) |
+| [Day 10: Icy Expanse](src/solutions/day10) | 🟢 | 🟢 | 91.0 µs | 127 KB / 470 KB (1,328) | 50.5 ms | 15.8 MB / 62.0 MB (713,705) |
 | [Day 11: Sprawling Warehouse](src/solutions/day11) | 🟢 | 🟢 | 6.35 µs | 8.19 KB / 8.19 KB (1) | 853 µs | 4.21 MB / 11.2 MB (94) |
 | Day 12: Unfathomable Workshop | | | | | | |
-| **Total** | | | **2.05 ms** | | **60.05 ms** | **62.1 ms combined** |
+| **Total** | | | **2.04 ms** | | **58.45 ms** | **60.5 ms combined** |
 
 ### Legend
 
