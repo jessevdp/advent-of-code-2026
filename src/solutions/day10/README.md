@@ -173,3 +173,30 @@ Turns out those `Rc` allocations weren't the main bottleneck on wall time — pa
 | Allocs | 949,495 | 713,705 | -24.8% |
 | Grows | 222 | 312 | +40.5% |
 
+#### Skipping `Path` Reconstruction
+
+Even better: Day 10 never actually uses the `Path` — both parts only ever ask for the cost.
+
+So I added cost-only variants to `aoc::pathfinding`: `.shortest_cost()` and `.reachable_costs()`, which just return each reached node and its cost without building a `Path` at all.
+
+On part 1, skipping path reconstruction across all 26 robot searches cut allocations by 87% and dropped runtime by nearly a third:
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 91.0 µs | 63.0 µs | -30.8% |
+| Peak live | 126.8 KB | 122.7 KB | -3.2% |
+| Total churned | 469.9 KB | 395.6 KB | -15.8% |
+| Allocs | 1,328 | 176 | -86.7% |
+| Grows | 241 | 170 | -29.5% |
+
+On part 2, the main search already only built one path at the end, so the gain is mostly from precomputing `min_direction_counts_to_shelters` with `reachable_costs` (~13k fewer allocations):
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 50.5 ms | 48.2 ms | -4.6% |
+| States | 174,896 | 174,896 | — |
+| Peak live | 15.8 MB | 15.8 MB | — |
+| Total churned | 62.0 MB | 61.6 MB | -0.6% |
+| Allocs | 713,705 | 700,333 | -1.9% |
+| Grows | 312 | 288 | -7.7% |
+

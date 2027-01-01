@@ -120,21 +120,21 @@ impl Region {
 
         for shelter in self.shelters() {
             for target_dir in [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT] {
-                let paths = crate::pathfinding::weighted(shelter, |&point| {
+                let reached_nodes = crate::pathfinding::weighted(shelter, |&point| {
                     self.neighbors(point).map(move |neighbor| {
                         (neighbor, usize::from(point - neighbor == target_dir))
                     })
                 })
-                .reachable();
+                .reachable_costs();
 
-                for path in paths {
-                    let point = *path.end();
+                for reached in reached_nodes {
+                    let point = reached.node;
                     let mut entry = counts[point].unwrap_or_default();
                     match target_dir {
-                        Vector::UP => entry.up = path.cost(),
-                        Vector::DOWN => entry.down = path.cost(),
-                        Vector::LEFT => entry.left = path.cost(),
-                        Vector::RIGHT => entry.right = path.cost(),
+                        Vector::UP => entry.up = reached.cost,
+                        Vector::DOWN => entry.down = reached.cost,
+                        Vector::LEFT => entry.left = reached.cost,
+                        Vector::RIGHT => entry.right = reached.cost,
                         _ => unreachable!(),
                     }
                     counts.set(point, Some(entry));

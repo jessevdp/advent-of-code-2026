@@ -15,9 +15,9 @@ pub fn part1(input: &str) -> usize {
                     crate::pathfinding::weighted(robot, |&point| {
                         region.neighbors(point).map(|p| (p, 1))
                     })
-                    .shortest_path(|&point| region.is_shelter(point))
+                    .shortest_cost(|&point| region.is_shelter(point))
                     .unwrap()
-                    .cost()
+                    .cost
                 })
                 .sum::<usize>()
         })
@@ -29,7 +29,7 @@ fn solve_part2_region(region: &Region) -> (usize, usize) {
     let start: Vec<_> = region.robots().to_vec();
     let mut expanded = 0;
 
-    let path = crate::pathfinding::weighted(start, |robots| {
+    let reached = crate::pathfinding::weighted(start, |robots| {
         expanded += 1;
         [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
             .map(|direction| {
@@ -46,10 +46,10 @@ fn solve_part2_region(region: &Region) -> (usize, usize) {
             .fold(DirectionCounts::default(), DirectionCounts::max)
             .total()
     })
-    .shortest_path(|robots| region.all_in_shelters(robots))
+    .shortest_cost(|robots| region.all_in_shelters(robots))
     .unwrap();
 
-    (path.cost(), expanded)
+    (reached.cost, expanded)
 }
 
 pub fn part2(input: &str) -> usize {
