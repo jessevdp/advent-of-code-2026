@@ -8,5 +8,5 @@ mod weighted;
 
 pub use path::Path;
 pub use reached::Reached;
-pub use unweighted::{Unweighted, unweighted};
+pub use unweighted::{Unweighted, UnweightedWithHeuristic, unweighted};
 pub use weighted::{Weighted, WeightedWithHeuristic, weighted};

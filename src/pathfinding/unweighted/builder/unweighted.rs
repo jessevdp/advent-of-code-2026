@@ -3,6 +3,7 @@ use std::hash::Hash;
 use crate::pathfinding::{Path, Reached};
 
 use super::super::bfs;
+use super::UnweightedWithHeuristic;
 
 pub struct Unweighted<N, S> {
     start: N,
@@ -12,6 +13,13 @@ pub struct Unweighted<N, S> {
 impl<N, S> Unweighted<N, S> {
     pub(in crate::pathfinding::unweighted) fn new(start: N, successors: S) -> Self {
         Self { start, successors }
+    }
+
+    pub fn heuristic<H>(self, heuristic: H) -> UnweightedWithHeuristic<N, S, H>
+    where
+        H: FnMut(&N) -> usize,
+    {
+        UnweightedWithHeuristic::new(self.start, self.successors, heuristic)
     }
 
     pub fn reachable<IN>(self) -> impl Iterator<Item = Path<N>>

@@ -1,9 +1,10 @@
 use std::hash::Hash;
 
+mod astar;
 mod bfs;
 mod builder;
 
-pub use builder::Unweighted;
+pub use builder::{Unweighted, UnweightedWithHeuristic};
 
 pub fn unweighted<N, S, IN>(start: N, successors: S) -> Unweighted<N, S>
 where
