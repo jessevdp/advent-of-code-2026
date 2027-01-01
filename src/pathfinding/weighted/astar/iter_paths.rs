@@ -1,11 +1,12 @@
 use std::borrow::Borrow;
-use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::hash::{Hash, Hasher};
 
 use rustc_hash::FxHashMap;
 
 use crate::pathfinding::Path;
+
+use super::entry::Entry;
 
 pub(in crate::pathfinding::weighted) fn iter_paths<N, IN>(
     start: N,
@@ -19,10 +20,8 @@ where
     let start_path = Path::from_start(start);
     let mut best_costs = FxHashMap::default();
     best_costs.insert(PathKey(start_path.clone()), 0);
-    let mut open = BinaryHeap::from([Entry {
-        estimated_total: heuristic(start_path.end()),
-        path: start_path,
-    }]);
+    let start_h = heuristic(start_path.end());
+    let mut open = BinaryHeap::from([Entry::new(start_path, 0, start_h)]);
     let mut pending: Option<Path<N>> = None;
 
     std::iter::from_fn(move || {
@@ -38,20 +37,18 @@ where
                 }
 
                 let path = current.extend(next_node, edge_cost);
-                open.push(Entry {
-                    estimated_total: new_cost + heuristic(path.end()),
-                    path: path.clone(),
-                });
+                let h = heuristic(path.end());
+                open.push(Entry::new(path.clone(), new_cost, h));
                 best_costs.insert(PathKey(path), new_cost);
             }
         }
 
         while let Some(entry) = open.pop() {
-            if entry.path.cost() > best_costs[entry.path.end()] {
+            if entry.cost > best_costs[entry.item.end()] {
                 continue;
             } else {
-                pending = Some(entry.path.clone());
-                return Some(entry.path);
+                pending = Some(entry.item.clone());
+                return Some(entry.item);
             }
         }
 
@@ -78,33 +75,5 @@ impl<N: Eq> Eq for PathKey<N> {}
 impl<N: Hash> Hash for PathKey<N> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.0.end().hash(state);
-    }
-}
-
-struct Entry<N> {
-    estimated_total: usize,
-    path: Path<N>,
-}
-
-impl<N> PartialEq for Entry<N> {
-    fn eq(&self, other: &Self) -> bool {
-        self.estimated_total == other.estimated_total && self.path.cost() == other.path.cost()
-    }
-}
-
-impl<N> Eq for Entry<N> {}
-
-impl<N> PartialOrd for Entry<N> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<N> Ord for Entry<N> {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .estimated_total
-            .cmp(&self.estimated_total)
-            .then_with(|| self.path.cost().cmp(&other.path.cost()))
     }
 }
