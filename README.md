@@ -29,7 +29,7 @@ Solutions in Rust, learning the language as I go.
 
 ### Benchmarking
 
-Each solution is benchmarked with [`divan`](https://github.com/nvzqz/divan) + `AllocProfiler`, taking the median of 100 warm runs and excluding I/O (reading the input from disk and printing the answer). Memory shows peak live bytes, total bytes allocated (churn), and allocation count.
+Each solution is benchmarked with [`divan`](https://github.com/nvzqz/divan) (`benches/time.rs`, median of 100 warm runs) and a custom cross-thread `GlobalAlloc` profiler (`benches/memory.rs`), excluding I/O (reading the input from disk and printing the answer). Memory shows peak live bytes, total bytes allocated (churn), and allocation count.
 
 ### AI Use
 
@@ -49,8 +49,10 @@ cargo run               # run all days
 cargo test              # run all tests
 cargo test day11        # run tests for one day
 cargo clippy --all-targets
-cargo bench             # benchmark all days
-cargo bench day11       # benchmark one day
+cargo bench                       # benchmark all days
+cargo bench day11                 # benchmark one day
+cargo bench --bench time day11    # timing only
+cargo bench --bench memory day11  # memory only
 ```
 
 Put puzzle inputs in `inputs/dayXX.txt` and puzzle descriptions in `puzzles/dayXX.md` (both gitignored).
