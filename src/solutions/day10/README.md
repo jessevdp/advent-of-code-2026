@@ -92,7 +92,7 @@ That exact-distance heuristic worked on the first try. Out of curiosity I also t
 
 Precomputing the distances across all 5 regions took ~0.6ms total and made the search ~54× faster (over 100× faster on the 12-robot region). Definitely worth it.
 
-Still, ~135 ms felt like a lot, so I set up [divan](https://crates.io/crates/divan) to benchmark time and allocations. Turns out Part 2 was doing **1.8 million heap allocations (155 MB)** per run.
+Still, over 100 ms felt like a lot, so I set up [divan](https://github.com/nvzqz/divan) to benchmark properly. That put the warm median at **134.6 ms** — and revealed **1.8 million heap allocations (155 MB)** per run.
 
 A few cleanups without sacrificing readability:
 
