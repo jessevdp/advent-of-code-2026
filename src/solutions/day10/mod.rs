@@ -1,12 +1,15 @@
 mod fleet;
 mod region;
 
+use std::hash::Hash;
+
 use fleet::Fleet;
+use fleet::compact_point::CompactPoint;
 use fleet::dynamic::DynamicFleet;
 use fleet::fixed::FixedFleet;
 use region::{DirectionCounts, Region};
 
-use crate::geometry::Vector;
+use crate::geometry::{Point, Vector};
 
 pub fn part1(input: &str) -> usize {
     Region::parse_all(input)
@@ -27,11 +30,11 @@ pub fn part1(input: &str) -> usize {
 }
 
 macro_rules! try_fixed_fleet {
-    ($region:expr, $robots:expr, [$($n:literal),+]) => {
+    ($region:expr, $robots:expr, $point:ty, [$($n:literal),+]) => {
         match $robots.len() {
             $($n => Some(solve_part2_region_with(
                 $region,
-                FixedFleet::<$n>::from_slice($robots),
+                FixedFleet::<$point, $n>::from_slice($robots),
             )),)+
             _ => None,
         }
@@ -62,10 +65,21 @@ fn solve_part2_region_with<F: Fleet>(region: &Region, start: F) -> (usize, usize
     (reached.cost, expanded)
 }
 
-fn solve_part2_region(region: &Region) -> (usize, usize) {
+fn solve_part2_region_as<P>(region: &Region) -> (usize, usize)
+where
+    P: Copy + Eq + Hash + Into<Point> + TryFrom<Point>,
+{
     let robots = region.robots();
-    try_fixed_fleet!(region, robots, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-        .unwrap_or_else(|| solve_part2_region_with(region, DynamicFleet::from_slice(robots)))
+    try_fixed_fleet!(region, robots, P, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        .unwrap_or_else(|| solve_part2_region_with(region, DynamicFleet::<P>::from_slice(robots)))
+}
+
+fn solve_part2_region(region: &Region) -> (usize, usize) {
+    if CompactPoint::fits(region.size()) {
+        solve_part2_region_as::<CompactPoint>(region)
+    } else {
+        solve_part2_region_as::<Point>(region)
+    }
 }
 
 pub fn part2(input: &str) -> usize {

@@ -1,3 +1,4 @@
+pub mod compact_point;
 pub mod dynamic;
 pub mod fixed;
 

@@ -290,3 +290,22 @@ Moving off `Vec` wiped out 99.9% of allocations and cut runtime by nearly a thir
 | Allocs | 719,247 | 858 | -99.9% |
 | Grows | 1,085 | 1,085 | — |
 
+### Packing Coordinates into `u8`
+
+With heap allocations out of the way, each robot position is still a `Point` (`isize` × 2 = 16 bytes) — so a 12-robot state is 192 bytes. On every broadcast direction from a state, we copy the current positions to compute the next state, hash it in `IndexMap` (inside `SearchTree`) to check if we've seen it before, and store it in `SearchTree`'s flat `Vec` if it's new.
+
+The grid size is known upfront, and the largest region in my input is 97×49 — well under 256×256. That means coordinates fit in a `u8`, so a `CompactPoint { x: u8, y: u8 }` shrinks each robot from 16 bytes down to 2 bytes (4 bytes total for a 2-robot region, 24 bytes for a 12-robot one).
+
+Just like the `DynamicFleet` fallback, keeping `Point` around for grids larger than 256×256 is complete overkill for this puzzle — purely an exercise to see if we can have our cake and eat it too: get the compact optimization while still falling back cleanly when either assumption doesn't hold. Making both `FixedFleet<P, N>` and `DynamicFleet<P>` generic over any point type (`Into<Point> + TryFrom<Point>`) keeps the grid-size check independent from the robot-count check.
+
+Smaller states mean less memory in `SearchTree`, faster hashing in `IndexMap`, and fewer cache misses:
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 26.6 ms | 22.7 ms | -14.5% |
+| States | 179,596 | 179,596 | — |
+| Peak live | 15.5 MB | 12.3 MB | -20.4% |
+| Total churned | 43.8 MB | 29.5 MB | -32.6% |
+| Allocs | 858 | 858 | — |
+| Grows | 1,085 | 1,085 | — |
+

@@ -1,4 +1,4 @@
-use crate::geometry::{Point, Vector};
+use crate::geometry::{Point, Size, Vector};
 use crate::grid::{Grid, GridView};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -58,6 +58,10 @@ impl Region {
 
     pub fn parse_all(input: &str) -> Vec<Self> {
         input.trim().split("\n\n").map(Self::parse).collect()
+    }
+
+    pub fn size(&self) -> Size {
+        self.grid.size()
     }
 
     pub fn robots(&self) -> &[Point] {
