@@ -83,10 +83,19 @@ fn solve_part2_region(region: &Region) -> (usize, usize) {
 }
 
 pub fn part2(input: &str) -> usize {
-    Region::parse_all(input)
-        .iter()
-        .map(|region| solve_part2_region(region).0)
-        .product()
+    let regions = Region::parse_all(input);
+
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = regions
+            .iter()
+            .map(|region| scope.spawn(move || solve_part2_region(region).0))
+            .collect();
+
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .product()
+    })
 }
 
 #[cfg(test)]

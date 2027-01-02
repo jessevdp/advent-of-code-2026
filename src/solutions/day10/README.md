@@ -309,3 +309,28 @@ Smaller states mean less memory in `SearchTree`, faster hashing in `IndexMap`, a
 | Allocs | 858 | 858 | — |
 | Grows | 1,085 | 1,085 | — |
 
+### Solving Regions in Parallel
+
+All 5 regions in part 2 are independent — each runs its own search and we just multiply the results at the end. By running the searches in parallel we can get the total runtime down to roughly that of the slowest region:
+
+| Region | Robots | States | Share of runtime |
+| --- | ---: | ---: | ---: |
+| 1 | 4 | 5,771 | ~6% |
+| 2 | 12 | 12,656 | ~23% |
+| 3 | 5 | 9,206 | ~7% |
+| 4 | 3 | 27,743 | ~15% |
+| 5 | 2 | 124,220 | ~49% |
+
+Running each region on its own thread with `std::thread::scope` drops the runtime right to region 5's share:
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 22.7 ms | 12.9 ms | -43.0% |
+| States | 179,596 | 179,596 | — |
+| Peak live | 12.3 MB | 12.3 MB | — |
+| Total churned | 29.5 MB | 29.5 MB | — |
+| Allocs | 858 | 875 | +2.0% |
+| Grows | 1,085 | 1,085 | — |
+
+One nice surprise: I expected peak live memory to grow with all 5 search trees alive at once, but it didn't budge. The 4 smaller regions finish and drop their trees well before region 5 hits its own peak, so we get the speedup without paying extra peak memory.
+
