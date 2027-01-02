@@ -269,3 +269,24 @@ unweighted(start, next)
      └─ .reachable_costs()   ─────────► bfs::iter_costs
 ```
 
+### Fixed-Size Stack Fleets
+
+Even after reworking `aoc::pathfinding`, part 2 is still making over 700,000 heap allocations. Every state in the search is a `Vec<Point>`, so every single broadcast allocates a fresh `Vec` on the heap (4 per expanded state, ~718k in total).
+
+The number of robots in a region is known upfront and never changes during the search (up to 12 in my input). Since it's fixed, we don't need a heap-allocated `Vec` — we can keep the positions in a stack array like `[Point; 12]`.
+
+Even better, we don't have to pay for 12 slots on regions with fewer robots (the 2-robot region accounts for most of the search). Using Rust's `const` generics (`FixedFleet<const N: usize>`), we can pick the exact array size for each region once before starting (and a tiny `macro_rules!` macro generates the `1..=12` dispatch arms instead of writing them out by hand).
+
+Purely as an exercise, I kept the `Vec<Point>` version around (`DynamicFleet`) behind a `Fleet` trait, so we fall back to it if a region ever has more than 12 robots.
+
+Moving off `Vec` wiped out 99.9% of allocations and cut runtime by nearly a third (the remaining 858 allocations and 1,085 grows are just parsing, precomputation, and the pathfinding data structures growing):
+
+| Metric | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Median | 37.4 ms | 26.6 ms | -29.0% |
+| States | 179,596 | 179,596 | — |
+| Peak live | 17.3 MB | 15.5 MB | -10.6% |
+| Total churned | 68.6 MB | 43.8 MB | -36.1% |
+| Allocs | 719,247 | 858 | -99.9% |
+| Grows | 1,085 | 1,085 | — |
+

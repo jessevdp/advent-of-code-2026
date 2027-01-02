@@ -1,5 +1,9 @@
+mod fleet;
 mod region;
 
+use fleet::Fleet;
+use fleet::dynamic::DynamicFleet;
+use fleet::fixed::FixedFleet;
 use region::{DirectionCounts, Region};
 
 use crate::geometry::Vector;
@@ -22,29 +26,46 @@ pub fn part1(input: &str) -> usize {
         .product()
 }
 
-fn solve_part2_region(region: &Region) -> (usize, usize) {
+macro_rules! try_fixed_fleet {
+    ($region:expr, $robots:expr, [$($n:literal),+]) => {
+        match $robots.len() {
+            $($n => Some(solve_part2_region_with(
+                $region,
+                FixedFleet::<$n>::from_slice($robots),
+            )),)+
+            _ => None,
+        }
+    };
+}
+
+fn solve_part2_region_with<F: Fleet>(region: &Region, start: F) -> (usize, usize) {
     let min_counts = region.min_direction_counts_to_shelters();
-    let start: Vec<_> = region.robots().to_vec();
     let mut expanded = 0;
 
     let reached = crate::pathfinding::unweighted(start, |robots| {
         expanded += 1;
         [Vector::UP, Vector::DOWN, Vector::LEFT, Vector::RIGHT]
-            .map(|direction| region.broadcast(robots, direction))
+            .map(|direction| robots.broadcast(region, direction))
             .into_iter()
             .flatten()
     })
     .heuristic(|robots| {
         robots
-            .iter()
-            .map(|&point| min_counts[point].unwrap())
+            .positions()
+            .map(|point| min_counts[point].unwrap())
             .fold(DirectionCounts::default(), DirectionCounts::max)
             .total()
     })
-    .shortest_cost(|robots| region.all_in_shelters(robots))
+    .shortest_cost(|robots| robots.all_in_shelters(region))
     .unwrap();
 
     (reached.cost, expanded)
+}
+
+fn solve_part2_region(region: &Region) -> (usize, usize) {
+    let robots = region.robots();
+    try_fixed_fleet!(region, robots, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        .unwrap_or_else(|| solve_part2_region_with(region, DynamicFleet::from_slice(robots)))
 }
 
 pub fn part2(input: &str) -> usize {

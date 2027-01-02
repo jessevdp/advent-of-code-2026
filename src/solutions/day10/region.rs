@@ -94,25 +94,8 @@ impl Region {
             .is_some_and(|&tile| tile != Tile::Crystal)
     }
 
-    pub fn broadcast(&self, positions: &[Point], direction: Vector) -> Option<Vec<Point>> {
-        let moved = positions
-            .iter()
-            .map(|&point| self.step(point, direction))
-            .collect();
-
-        if moved == positions {
-            None
-        } else {
-            Some(moved)
-        }
-    }
-
     pub fn is_shelter(&self, point: Point) -> bool {
         self.grid.get(point) == Some(&Tile::Shelter)
-    }
-
-    pub fn all_in_shelters(&self, positions: &[Point]) -> bool {
-        positions.iter().all(|&point| self.is_shelter(point))
     }
 
     pub fn min_direction_counts_to_shelters(&self) -> Grid<Option<DirectionCounts>> {
@@ -269,27 +252,6 @@ mod tests {
         assert_eq!(region.step(corner, Vector::DOWN), Point { x: 1, y: 2 });
         assert_eq!(region.step(corner, Vector::UP), corner);
         assert_eq!(region.step(corner, Vector::LEFT), corner);
-    }
-
-    #[test]
-    fn broadcast_moves_each_robot_independently_and_discards_no_ops() {
-        let region = split_region();
-        let positions = [Point { x: 2, y: 1 }, Point { x: 4, y: 1 }];
-
-        assert_eq!(
-            region.broadcast(&positions, Vector::LEFT),
-            Some(vec![Point { x: 1, y: 1 }, Point { x: 4, y: 1 }])
-        );
-
-        assert_eq!(region.broadcast(&positions, Vector::UP), None);
-    }
-
-    #[test]
-    fn all_in_shelters_requires_every_robot_on_a_shelter() {
-        let region = split_region();
-
-        assert!(region.all_in_shelters(&[Point { x: 1, y: 2 }, Point { x: 5, y: 2 }]));
-        assert!(!region.all_in_shelters(&[Point { x: 1, y: 2 }, Point { x: 4, y: 2 }]));
     }
 
     #[test]
